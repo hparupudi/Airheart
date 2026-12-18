@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Flight Lab · Atlanta Center</title><link rel="icon" href="/logo.svg"><link rel="stylesheet" href="/ztl/view.css"></head>
+<body>
+<header>
+<strong><img src="/logo.svg" alt="">Flight Lab</strong><span class="sep"></span>
+<b>Atlanta Center</b><em>ZTL</em><span class="space"></span>
+<div class="date"><i data-icon="history"></i>13 Nov 2026 <span>UTC replay</span></div>
+<button id="benchButton"><i data-icon="scan-line"></i>Benchmark</button>
+<button id="info"><i data-icon="chart-no-axes-combined"></i>Metrics</button>
+<a href="/november.html"><i data-icon="globe"></i>National view</a>
+<button id="present" aria-pressed="false"><i data-icon="maximize"></i>Present</button></header>
+<div id="overview" aria-label="Full day and saved run summary">
+<div><div class="kpiName"><i data-icon="plane"></i>Aircraft tracked</div><div class="kpiValue"><b id="airTotal"></b><small>Full day</small></div></div>
+<button class="comparison" id="airCard" title="Full-day airborne proximity alerts. Open comparison."><div class="kpiName"><i data-icon="scan-line"></i>Airborne alerts <span>ADS-B → Sim</span></div><div class="kpiValue" id="airCounts">Comparing…</div></button>
+<button class="comparison" id="surfaceCard" title="Full-day surface proximity alerts. Open comparison."><div class="kpiName"><i data-icon="locate-fixed"></i>Surface alerts <span>ADS-B → Sim</span></div><div class="kpiValue" id="surfaceCounts">Comparing…</div></button>
+<button id="openDecisions" title="See applied Luna plans"><div class="kpiName"><i data-icon="brain-circuit"></i>Luna plans applied <i data-icon="chevron-right"></i></div><div class="kpiValue"><b id="applied">0</b><small id="evaluated">Loading</small></div></button>
+</div>
+<main>
+<section>
+<nav><div id="find"><i data-icon="search"></i><input id="search" placeholder="Search flights" aria-label="Find callsign or ICAO" autocomplete="off"><div id="results" hidden></div></div>
+<select id="airport" aria-label="Airport"></select><button id="jump" title="Next recorded airport movement" aria-label="Next airport movement"><i data-icon="fast-forward"></i>Next movement</button>
+<span class="space"></span><button id="home"><i data-icon="locate-fixed"></i>Fit ZTL</button></nav>
+<div id="maps"></div>
+<div id="detail"></div>
+<footer>
+<div class="row"><button id="play" aria-label="Play or pause"><i data-icon="play"></i></button><select id="speed" aria-label="Playback speed"></select><span id="pace" role="status"></span><b id="clock"></b><small>UTC</small>
+<span class="space"></span><button id="featured" title="Return to the featured encounter" aria-label="Return to the featured encounter"><i data-icon="history"></i>Featured replay</button><button id="prevPlan" title="Previous applied Luna plan" aria-label="Previous applied Luna plan"><i data-icon="chevron-right"></i></button><span id="markKey">Luna interventions</span><button id="nextPlan" title="Next applied Luna plan" aria-label="Next applied Luna plan"><i data-icon="chevron-right"></i></button></div>
+<div id="scrub"><div id="markers"></div><input type="range" id="time" min="0" max="86399" value="0" aria-label="UTC time"></div><div id="ticks"></div>
+</footer>
+</section>
+<aside><h2><i data-icon="radio"></i>Controller feed <button id="agentButton">Run details</button></h2>
+<button id="job" hidden aria-live="polite"></button>
+<div class="tabs"><button id="instructions" aria-pressed="true">Instructions</button><button id="decisions" aria-pressed="false">Luna decisions</button></div>
+<div id="filters"><select id="kind" aria-label="Facility type"><option value="">All types</option><option>ARTCC</option><option>TRACON</option><option>Tower</option><option>Ground</option><option>Advisory</option></select><select id="facility" aria-label="Facility"></select>
+<input id="aircraft" placeholder="Filter by aircraft" aria-label="Filter by aircraft"><button id="clear">Reset</button></div>
+<div class="row status"><span id="n"></span><button id="all">Full day</button><select hidden id="verdict" aria-label="Decision result"><option value="applied">Applied</option><option value="rejected">Rejected</option><option value="all">All results</option></select></div><div id="feed"></div>
+</aside></main>
+<dialog id="bench">
+<div class="row"><h2>Controller benchmark</h2><span class="space"></span><button id="exitBench">Close</button></div>
+<div class="tabs"><button id="matchedTab" aria-pressed="true">Matched tracks</button><button id="trialTab" aria-pressed="false">Human vs Luna</button></div>
+<div id="matchedPanel">
+<div class="row benchTools">
+<label>Separation model<select id="ruleSet"><option value="terminal">Terminal proxy · 3 / 5 NM</option><option value="wide">5 NM below FL600</option><option value="nonrvsm">Non-RVSM sensitivity</option></select></label>
+<label>Airborne scope<select id="benchFloor"><option value="0">All altitudes</option><option value="10000">10,000 ft and above</option></select></label>
+<label>Recorded track<select id="benchDensity"><option value="full">All reports</option><option value="legacy">Previous sampling</option></select></label>
+<button id="benchCSV">Export CSV</button>
+</div>
+<div id="scores"></div>
+<div id="inspect" hidden>
+<div class="row benchTools"><h3>Closest approaches</h3><span class="space"></span>
+<select id="benchSide" aria-label="Source"><option value="real">Recorded ADS-B</option><option value="sim">Simulation</option></select>
+<select id="benchRank" aria-label="Severity"><option value="">All severities</option><option value="2">Under 500 ft</option><option value="1">Close</option><option value="0">Proximity</option></select>
+<input id="benchSearch" placeholder="Callsign" aria-label="Benchmark callsign"></div>
+<div id="encounters"></div></div>
+<details id="definitions"><summary>Methods, report spacing and FAA references</summary><div id="methods"></div></details>
+</div>
+<div id="trialPanel" hidden></div>
+</dialog>
+<dialog id="conflicts"><button id="closeConflicts">Close</button><h2>Conflict comparison</h2><div id="conflictReport" aria-live="polite"></div></dialog>
+<dialog id="metricsDialog"><button id="close">Close</button><h2 id="metricsTitle">Replay metrics</h2><div id="report"></div></dialog>
+<dialog id="agents"><button id="exitAgents">Close</button><h2>Controller decisions</h2>
+<p id="summary"></p><p id="keyState"></p>
+<details id="prepare"><summary>Prepare remaining decisions</summary><label>Scope <select id="scope"><option value="selection">From playhead · sidebar filters</option><option value="day">Entire UTC day · all facilities</option></select></label>
+<p><b id="preview"></b></p>
+<p>Only conflicts that survive local checks can reach OpenAI. Each remaining escalation automatically sends one paid request. Inputs include approximate positions, aircraft types, endpoints, inferred fixes, nearby traffic, weather, failed checks and passages from FAA orders.</p>
+<p>All selected cases run without a request cap. The server stops on an API error. Luna can propose changes for either aircraft or both. The verifier checks the combined trajectories and applies the entire plan only if all checks pass. Decisions, rejection reasons and request bodies are saved on this Mac.</p>
+<div class="row"><button id="runAgents" disabled>Start paid escalations</button><button id="stop" hidden>Stop after request</button></div></details><button id="local">Play local replay</button>
+<p id="totals"></p><div id="audit"></div><button id="manualSearch">Search FAA orders</button></dialog>
+<dialog id="manualDialog"><button id="manualClose">Close</button><h2>FAA reference library</h2>
+<form id="lookup"><input id="terms" aria-label="Search FAA orders" placeholder="Procedure or paragraph number"><button>Search</button></form><div id="passages"></div></dialog>
+<dialog id="packetDialog"><button id="packetClose">Close</button><h2>Controller request</h2><div id="packetBody"></div></dialog>
+<div id="loading"><div><img src="/logo.svg" alt="">Flight Lab<small>Loading Atlanta Center replay…</small></div></div>
+<script type="module" src="/ztl/view.js"></script></body></html>

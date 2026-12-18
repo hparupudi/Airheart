@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flight Lab · Airspace simulator</title>
+<link rel="stylesheet" href="/style.css"><link rel="icon" href="/logo.svg">
+</head>
+<body class="comparing">
+<header>
+  <a class="brand" href="/" aria-label="Return to Atlanta Center" title="Return to Atlanta Center"><img src="/logo.svg" alt="">Flight Lab</a>
+  <nav>
+    <button class="current" id="compare" title="Compare with recorded ADS-B"><i data-i="route"></i>Compare</button>
+    <button id="home" title="Simulation and ATC instructions"><i data-i="radar"></i>ATC</button>
+    <button id="metrics"><i data-i="chart-no-axes-combined"></i>Metrics</button>
+    <button id="sources"><i data-i="database"></i>Data sources</button>
+  </nav>
+  <div class="end"><span id="dateLabel">Nov 13, 2026</span><span id="time"></span><button title="Simulator settings" id="settings"><i data-i="settings"></i></button></div>
+</header>
+<main>
+  <section class="workspace">
+    <div id="stats"></div>
+    <section id="map" aria-label="Interactive air traffic map">
+      <div id="paneTitles"><div>Simulation <small id="simCount"></small></div><div>Recorded ADS-B <small id="obsCount"></small></div></div>
+      <canvas id="base"></canvas><canvas id="traffic"></canvas>
+      <div class="topTools">
+        <div class="finder"><label><i data-i="search"></i><input id="lookup" placeholder="Find aircraft or airport" aria-label="Find aircraft or airport" autocomplete="off"><kbd>/</kbd></label><div id="results" hidden></div></div>
+        <button class="box" id="layers"><i data-i="layers"></i>Layers<i data-i="chevron-down"></i></button>
+      </div>
+      <div id="layerList" hidden class="box"></div>
+      <div class="moveTools">
+        <div class="box"><button id="plus" title="Zoom in"><i data-i="plus"></i></button><button id="minus" title="Zoom out"><i data-i="minus"></i></button></div>
+        <button class="box" id="recenter" title="Reset map"><i data-i="locate-fixed"></i></button>
+        <button class="box" id="expand" title="Toggle wide map"><i data-i="maximize"></i></button>
+      </div>
+      <div id="tip" hidden></div>
+      <div id="plane" hidden class="box"></div>
+      <div id="scale"></div>
+      <div id="attribution">FAA NASR · Natural Earth · adsb.lol</div>
+    </section>
+    <section id="readout">
+      <div id="flightTitle"></div><div id="simState"></div><div id="offset"></div><div id="obsState"></div>
+    </section>
+    <footer>
+      <button id="reset" title="Reset simulation"><i data-i="rotate-ccw"></i></button>
+      <button id="play" title="Start simulation"><i data-i="play"></i></button>
+      <button id="step" title="Advance 60 seconds"><i data-i="fast-forward"></i></button>
+      <select id="rate" aria-label="Simulation speed"></select>
+      <div id="elapsed"></div>
+      <div id="trackKey">Dashed · elapsed &nbsp; &nbsp; Solid · remaining &nbsp; &nbsp; Break · missing observations</div><div class="legend"><span><b></b>Aircraft</span><span><b></b>Conflict</span><span><b></b>Selected</span><span><b></b>Restriction</span></div>
+    </footer>
+  </section>
+  <aside>
+    <div class="title"><i data-i="radio"></i><h1>ATC instructions</h1><span id="count"></span><button id="log" title="Applied instructions"><i data-i="history"></i></button></div>
+    <section class="filters">
+      <select id="center" aria-label="Center type"><option value="">All centers</option><option>ARTCC</option><option>TRACON</option><option value="Tower">Airport tower</option></select>
+      <select id="region" aria-label="Region"><option value="">All regions</option><option>West</option><option>Mountain</option><option>Southwest</option><option>Midwest</option><option>Southeast</option><option>Northeast</option></select>
+      <label><i data-i="search"></i><input id="filter" placeholder="Filter by aircraft" aria-label="Filter by aircraft" autocomplete="off"></label>
+    </section>
+    <div id="feed"></div>
+    <div class="agent"><div><i data-i="activity"></i><span id="mode">Local planner</span></div><button id="review"><i data-i="sparkles"></i>AI review</button></div>
+  </aside>
+</main>
+<dialog id="dialog"><div class="title"><h2></h2><button id="close" title="Close"><i data-i="x"></i></button></div><div id="content"></div></dialog>
+<div id="toast" hidden></div>
+<script type="module" src="./app.js"></script>
+</body></html>

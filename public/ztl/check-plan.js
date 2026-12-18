@@ -1,0 +1,63 @@
+// Independent trajectory screen. No use of model confidence or reasoning.
+import {inside,distance} from '../engine.js'
+import {sample,pos} from './sample.js'
+import {loss,active,owner} from './traffic.js'
+const fail=reason=>({ok:false,reason})
+export function checkPlan(plan,e,world){
+ if(!plan.ok)return plan
+ const {flights,ring,airports,log}=world
+ const {path,id,at,end,delay}=plan,f=flights[id]
+ if(!e.ids.includes(id)||!f)return fail('Unassigned aircraft')
+ if(delay){
+  // Release spacing and the shifted path were checked by verify.js.
+  if(f.windows?.length)return fail('Conflict with a later maneuver')
+  const other=flights[e.ids.find(i=>i!==id)]
+  if(e.type==='runway'){
+   const gap=e.gap+(id===e.ids[0]?-delay:delay)
+   if(Math.abs(gap)<65)return fail('Runway pair remains in conflict')
+  }else for(let t=e.t;t<=e.end;t++)if(loss(sample(path,t),sample(other.sim,t)))return fail('Surface conflict remains')
+  return plan
+ }
+ if(plan.taxi){
+  const traffic=flights.filter(g=>g.hex!==f.hex&&g.sim[0][0]<=end&&g.sim.at(-1)[0]>=at)
+  for(let u=at;u<=end;u++){
+   const p=sample(path,u)
+   if(!p||p[3]!=null||!Number.isFinite(p[4])||p[4]>28||!inside(p[2],p[1],ring))return fail('Taxi speed or position')
+   for(const g of traffic){
+    const q=sample(g.sim,u)
+    if(q&&q[3]==null&&distance(pos(p),pos(q))<.025)return fail('Surface spacing')
+   }
+  }
+  return plan
+ }
+ if(at>=e.t||end<=e.end)return fail('Conflict outside action')
+ for(const t of [at,end]){
+  const a=sample(f.sim,t),b=sample(path,t)
+  if(!a||!b||a[3]!==b[3]||distance(pos(a),pos(b))>.00001)return fail('Discontinuous rejoin')
+ }
+ let prev=null
+ for(const p of path){
+  if(p[0]<at||p[0]>end)continue
+  if(!p.every(Number.isFinite)||p[3]<5000||p[3]>45000||p[4]<50||p[4]>650||!inside(p[2],p[1],ring))return fail('Outside simulation bounds')
+  if(prev){
+   const dt=p[0]-prev[0]
+   if(dt<=0||Math.abs(p[3]-prev[3])>48*dt+.01)return fail('Vertical rate limit')
+   if(plan.horizontal&&Math.abs(p[4]-prev[4])>3*dt+2)return fail('Acceleration limit')
+   const bankRate=9.81*Math.tan(25*Math.PI/180)/(p[4]*.51444)*180/Math.PI
+   if(plan.horizontal&&Math.abs((p[5]-prev[5]+540)%360-180)>bankRate*dt+2)return fail('Turn rate limit')
+  }
+  prev=p
+ }
+ const others=flights.filter(g=>g.hex!==f.hex&&g.sim[0][0]<=end&&g.sim.at(-1)[0]>=at)
+ for(let u=at;;u=Math.min(u+5,end)){
+  const p=sample(path,u)
+  for(const g of others){
+   const q=sample(g.sim,u)
+   if(q&&Math.abs(p[1]-q[1])<.09&&loss(p,q))return fail(e.ids.includes(g.id)?'Pair still conflicts':'Secondary conflict')
+  }
+  if(u===end)break
+ }
+ const g=flights[e.ids.find(i=>i!==id)]
+ for(let u=e.t;u<=e.end;u+=5)if(loss(sample(path,u),sample(g.sim,u)))return fail('Pair still conflicts')
+ return plan
+}
