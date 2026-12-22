@@ -10,6 +10,7 @@ export const identity=e=>'fleet-ztl-20261113-v1-'+pair(e)+'-'+Math.round(e.t*100
 const order=(a,b)=>b.rank-a.rank||a.slant-b.slant
 const key=floor=>'terminal/'+floor+'/sim'
 export const limit=10
+// Stable persisted storage identifier; preserve across the Airheart rebrand.
 const storeKey=provider=>'flight-lab/ztl/atlanta-review/v1/'+provider
 export function queue(events,flights,n){
  if(!Number.isInteger(n)||n<1||n>limit)throw Error('Invalid case limit')

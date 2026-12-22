@@ -128,7 +128,7 @@ export function parseZones(features){
 }
 export async function context(){
   const load=async url=>{
-    const response=await fetch(url,{headers:{'user-agent':'FlightLab-Airspace/1.0 (local research)'},signal:AbortSignal.timeout(15000)})
+    const response=await fetch(url,{headers:{'user-agent':'Airheart-Airspace/1.0 (local research)'},signal:AbortSignal.timeout(15000)})
     if(!response.ok)throw Error(String(response.status))
     return Buffer.from(await response.arrayBuffer())
   }

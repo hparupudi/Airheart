@@ -185,7 +185,7 @@ function metrics(){
     (s.violations.size?'<details><summary>Airspace entry records</summary><code>'+esc([...s.violations].join(' · '))+'</code></details><br>':'')+
     '<button id="download" class="secondary">'+icon('download')+'Export run</button>'
   $('download').onclick=()=>{
-    const a=document.createElement('a');a.download='flight-lab-run.json'
+    const a=document.createElement('a');a.download='airheart-run.json'
     a.href=URL.createObjectURL(new Blob([JSON.stringify({source:live?'FlightAware':'November 13 replay and adsb.lol',time:s.t,metrics:{...m,conflicts:report,comparison:s.comparison},violations:[...s.violations],losses:[...s.losses],log:s.log,flights:s.flights.map(({guides,past,trail,...rest})=>rest)})],{type:'application/json'}))
     a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
   }

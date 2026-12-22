@@ -1,13 +1,13 @@
-# Flight Lab workstation
+# Airheart workstation
 
-Flight Lab is a local air traffic research simulator. Analysts can compare the recorded Atlanta Center day with a verified simulation, or advance a national scenario and apply modeled maneuvers. Neither environment connects to aircraft or operational ATC.
+Airheart is a local air traffic research simulator. Analysts can compare the recorded Atlanta Center day with a verified simulation, or advance a national scenario and apply modeled maneuvers. Neither environment connects to aircraft or operational ATC.
 
 ## Layout and navigation
 
 Use one continuous work surface. The chart, event log or traffic roster fills the available area. A thin, draggable separator sets the balance between the working list and contextual inspector. Avoid dashboard cards, oversized totals, floating information panels, decorative badges, gradients, glow and glass effects.
 
 ```
-48 px   Flight Lab   Environment   Six navigation links    Connection
+48 px   Airheart   Environment   Six navigation links    Connection
         Workspace tools and filters
         Map or scrollable table             | Flight or comparison
                                             | Aligned measurements

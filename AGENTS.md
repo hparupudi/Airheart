@@ -1,4 +1,4 @@
-# Flight Lab frontend
+# Airheart frontend
 
 Read DESIGN.md, README.md and ZTL.md before changing the interface. Both environments share public/workspace.js and use native ES modules, CSS, local fonts, SVG symbols and canvas. Preserve a dependency-free local start. Keep shared tokens in public/ztl/view.css and reusable UI behavior in the workspace modules.
 

@@ -145,4 +145,4 @@ const server=http.createServer(async(req,res)=>{
     res.writeHead(200,{'Content-Type':type});fs.createReadStream(file).pipe(res)
   }catch(e){json({error:e.message.startsWith('OpenAI HTTP')?e.message:'Request failed. Check network connectivity and input.'},400)}
 })
-server.listen(port,'127.0.0.1',()=>console.log('Flight Lab is running at http://'+host))
+server.listen(port,'127.0.0.1',()=>console.log('Airheart is running at http://'+host))

@@ -1,4 +1,5 @@
 // Version tied to this dataset, candidate set and verifier. Never store credentials.
+// Stable persisted storage identifier; preserve across the Airheart rebrand.
 export const cacheName='flight-lab-ZTL-20261113-v1'
 export function openCache(){
  return new Promise((resolve,reject)=>{

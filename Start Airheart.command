@@ -18,7 +18,7 @@ for attempt in {1..50}; do
     echo "Server exited. Check whether the port is already in use."
     exit 1
   fi
-  if curl -fsS "$url/" 2>/dev/null | grep -q 'Flight Lab'; then
+  if curl -fsS "$url/" 2>/dev/null | grep -q 'Airheart'; then
     open "$url/"
     break
   fi

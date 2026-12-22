@@ -6,6 +6,7 @@ export function validSpeed(value,max){
 }
 
 export function playbackControl(view){
+ // Stable persisted storage identifier; preserve across the Airheart rebrand.
  const max=speedLimits[view],key='flight-lab.speed.'+view
  let speed=defaultSpeed
  try{

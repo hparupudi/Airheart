@@ -1,4 +1,4 @@
-# Flight Lab
+# Airheart
 
 The home page opens [Atlanta Replay](ZTL.md). The map, airport schedule, decisions, and comparisons share one UTC clock. Old mode links and the former national page open the same workspace. No keys are required for playback or for reading saved Luna results.
 
@@ -9,9 +9,9 @@ Local air traffic research simulator for Node.js 22 or newer. No npm dependencie
 
 ## Start
 
-On macOS double-click **Start Flight Lab.command**. Keep the Terminal window open while using the app. If the server is already running, the launcher reopens it.
+On macOS double-click **Start Airheart.command**. Keep the Terminal window open while using the app. If the server is already running, the launcher reopens it.
 
-From this folder you can also run `node server.js` and open [Flight Lab](http://127.0.0.1:8787). Set `PORT` to change the port. Use the numeric loopback address. Run `npm test` for the offline test suite.
+From this folder you can also run `node server.js` and open [Airheart](http://127.0.0.1:8787). Set `PORT` to change the port. Use the numeric loopback address. Run `npm test` for the offline test suite.
 
 Use **Atlanta arrival** to follow a KATL approach, then **Taxi** in the flight inspector. Choose **Split** for the ADS-B comparison. **Simulation** lists departures, arrivals and holds. **ATC Instructions** includes verified and archived decisions. **Analytics** compares proximity and coverage.
 
@@ -26,7 +26,7 @@ The rest of this document describes the former national page and its providers. 
 
 ## Connect providers
 
-Open `api-keys.env` in this folder with a plain-text editor. Paste the OpenAI key after `OPENAI_API_KEY=` and optionally the FlightAware key after `FLIGHTAWARE_API_KEY=`. Save, then refresh Flight Lab. The server rereads this file when needed. A key typed into the app takes priority, followed by a server environment variable and then this file. The file stores keys in plain text. Keep it private and exclude it from archives. You can leave it blank for session-only use.
+Open `api-keys.env` in this folder with a plain-text editor. Paste the OpenAI key after `OPENAI_API_KEY=` and optionally the FlightAware key after `FLIGHTAWARE_API_KEY=`. Save, then refresh Airheart. The server rereads this file when needed. A key typed into the app takes priority, followed by a server environment variable and then this file. The file stores keys in plain text. Keep it private and exclude it from archives. You can leave it blank for session-only use.
 
 **FlightAware** — Open Data sources. Enter an AeroAPI key or set `FLIGHTAWARE_API_KEY` on the server. Check your account, endpoint access, pricing and remaining allowance first. The default page cap is zero. The acknowledgment and a positive per-import limit are required. No paid calls are made on startup, reload or reset. A page cap cannot guarantee zero cost. [FlightAware billing guidance](https://support.flightaware.com/hc/en-us/articles/33213921155351-Where-Can-I-Request-A-Quote-For-AeroAPI) explains result-set fees and account monitoring.
 

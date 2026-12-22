@@ -1,6 +1,6 @@
 # Atlanta Replay
 
-Run `node server.js` from this folder using Node 22 or later. Open [Flight Lab](http://127.0.0.1:8787) or use the port printed by the server. All six views share a single simulation. Legacy mode URLs and `november.html` retain valid section anchors. Choose **ADS-B** or **Split** within Airspace for the record. This is offline research only.
+Run `node server.js` from this folder using Node 22 or later. Open [Airheart](http://127.0.0.1:8787) or use the port printed by the server. All six views share a single simulation. Legacy mode URLs and `november.html` retain valid section anchors. Choose **ADS-B** or **Split** within Airspace for the record. This is offline research only.
 
 **Simulation** lists runway, taxi and hold events by airport. The inspector jumps to each event. **ATC Instructions** includes a decision outcome filter and search by either participant. Only accepted changes reverified against the current plan receive markers. Marker times are original closest approaches. Opening an archived result preserves the clock. **Analytics** includes a breakdown of unchanged airport plans. A local-to-local flight is counted at each endpoint and only once in the overall count.
 
@@ -131,7 +131,7 @@ The $10 limit applies to this full-run ledger. It does not control other applica
 
 ### Phase 2 rollback
 
-Stop the local server. From the Flight Lab checkout, run `git apply --check /path/to/undo-phase2.patch` using the supplied rollback patch. Only if the check succeeds, run `git apply /path/to/undo-phase2.patch`. This returns edited files to their pre-integration contents, including uncommitted Phase 1 work. It leaves controller history and unrelated files alone. Restart the server. If the check fails, inspect any subsequent edits before applying individual changes. Avoid resetting this checkout.
+Stop the local server. From the Airheart checkout, run `git apply --check /path/to/undo-phase2.patch` using the supplied rollback patch. Only if the check succeeds, run `git apply /path/to/undo-phase2.patch`. This returns edited files to their pre-integration contents, including uncommitted Phase 1 work. It leaves controller history and unrelated files alone. Restart the server. If the check fails, inspect any subsequent edits before applying individual changes. Avoid resetting this checkout.
 
 
 The following replay and controller notes describe **Atlanta · Replay** unless otherwise indicated.
