@@ -1,23 +1,35 @@
+import {applyTerminal,terminalControls} from './terminal-view.js'
+import {decisionRows,matchDecisions,describeDecision,decisionLabel} from './fleet-decisions.js'
+import {reviewPanel,title} from './fleet-review-view.js'
+import {metrics,applyFleet,fleetConflicts,fleetReport} from './fleet-view.js'
 import {enrich} from './benchmark.js'
 import {openBenchmark} from './benchmark-view.js'
-import {trialBank} from './trial.js'
-import {displayPath,restoreStops} from './motion.js'
-import {scoreboard} from './scoreboard.js'
+import {legDisplay,position} from './legs.js'
+import {routeFilter,legCount} from './route-filter.js'
+import {restoreStops,mapBearing} from './motion.js'
 import {playbackControl} from './pace.js'
-import {install} from './hybrid.js'
-import {setup} from './llm.js'
 import {sample,displaySample,clock} from './sample.js'
-const $=id=>document.getElementById(id),fmt=x=>x.toLocaleString('en-US')
-const clean=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
-const icon=name=>'<svg aria-hidden="true"><use href="/icons.svg#'+name+'"/></svg>'
-const keys=['real','sim'],colors=['#64bdff','#55e6bf']
+import {workspace,trafficTable,$,fmt,clean,icon,put} from '../workspace.js'
+import {inspector} from './inspector.js'
+const ui=workspace()
+$('loadStatus').textContent='Loading routes and airport schedules…'
+const keys=['real','sim'],colors=['#90c5e8','#83c9ac']
 async function read(file){
  const res=await fetch('/ztl/'+file+'.json')
  if(!res.ok)throw Error(file)
- return new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).json()
+ if(file!=='fleet'&&file!=='schedule')return new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).json()
+ const bytes=await res.arrayBuffer()
+ const hash=await crypto.subtle.digest('SHA-256',bytes)
+ const plan=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).json()
+ plan.hash=Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('')
+ return plan
 }
 async function start(){
-const [{flights,airports,ring,stats,counts,log},map,compiled]=await Promise.all([read('region'),fetch('/data/map.json').then(r=>r.json()),fetch('/ztl/hybrid.json').then(r=>r.json())])
+const [{flights,airports,ring,stats,counts,log},map,archive,fleet,evidence,initial,terminal]=await Promise.all([
+ read('region'),fetch('/data/map.json').then(r=>r.json()),
+ fetch('/ztl/coverage.json').then(r=>r.json()),read('fleet'),read('leg-evidence'),
+ fetch('/ztl/initial.json').then(r=>r.json()),read('schedule')
+])
 const cadence=await fetch('/ztl/cadence.json').then(r=>r.json())
 let next=0,done=0
 async function load(){
@@ -26,7 +38,7 @@ async function load(){
   const block=flights.slice(i*500,i*500+paths.length)
   paths.forEach(([real,sim],j)=>Object.assign(block[j],{real,legacy:real,sim}))
   enrich(block,extra,i*500).forEach(({real},j)=>block[j].observed=real)
-  done+=paths.length;$('loading').textContent='Loading paired tracks · '+Math.round(done/flights.length*100)+'%'
+  done+=paths.length;$('loadStatus').textContent='Loading paired tracks · '+Math.round(done/flights.length*100)+'%'
  }
 }
 await Promise.all(Array.from({length:4},load))
@@ -36,51 +48,38 @@ for(const f of flights){
  f.real=f.observed;delete f.observed
  f.markers=cadence.markers[f.id]||[]
 }
-const visiblePath=(f,key)=>displayPath(f[key],key==='real')
-let showPoints=true
+applyFleet(flights,log,airports,ring,archive,fleet)
+if(fleet){
+ if(JSON.stringify(fleet.stats.initial)!==JSON.stringify(initial.initial))throw Error('Initial plan mismatch')
+ fleet.initialHigh=initial.high
+}
+if(terminal){
+ if(terminal.base!==fleet.hash)throw Error('Rebuild terminal schedule for this fleet')
+ applyTerminal(flights,airports,log,fleet,terminal,metrics)
+}
+let showPoints=false
 const playback=playbackControl('atlanta')
 playback.bind($('speed'))
-const featuredTime=12*3600+30*60+50
-let t=featuredTime,playing=false,selected=null,full=false,lat=34.3,lon=-84.05,zoom=1,dirty=true
-const fields=Object.entries(airports),buckets=Array.from({length:1440},()=>[])
-for(const f of flights){
- f.search=(f.call+' '+f.hex).toUpperCase()
- for(let i=Math.floor(f.times[0]/60);i<=Math.floor(Math.max(f.times[1],f.times[3])/60)&&i<1440;i++)buckets[i].push(f)
- for(const [key,p] of [[f.origin[0],f.real[0]],[f.dest[0],f.real.at(-1)]]){
-  if(f.stationary||p[3]!=null||!airports[key])continue
-  const a=airports[key];a.events??=[];a.events.push([p===f.real[0]?p[0]:f.real.findLast(x=>x[3]!=null)[0],f])
- }
-}
-$('airport').add(new Option('Airport detail',''))
-for(const [id,a] of fields.sort((a,b)=>(b[1].events?.length||0)-(a[1].events?.length||0)||a[0].localeCompare(b[0]))){
- a.events?.sort((a,b)=>a[0]-b[0])
- $('airport').add(new Option(id+' · '+(a.events?.length||0)+' movements',id))
-}
-const landingErrors=[]
-const groundFields=fields.filter(([,a])=>a.events?.length)
-for(const f of flights){
- const errors=[]
- for(let t=f.times[0];t<=Math.min(f.times[1],f.times[3]);t+=30){
-  const a=sample(f.real,t),b=sample(f.sim,t)
-  if(a[3]!=null&&b[3]!=null)errors.push(Math.hypot((a[1]-b[1])*60,(a[2]-b[2])*49.5))
- }
- if(errors.length)f.error=errors.reduce((a,b)=>a+b,0)/errors.length
- if(!f.stationary&&f.real.at(-1)[3]==null&&f.sim.at(-1)[3]==null){
-  f.delta=f.sim[f.sim.findLastIndex(p=>p[3]!=null)+1][0]-f.real[f.real.findLastIndex(p=>p[3]!=null)+1][0]
-  landingErrors.push(Math.abs(f.delta))
- }
-}
+let t=45600,playing=false,selected=null,full=false,lat=34.3,lon=-84.05,zoom=1,dirty=true,source='sim',scheduled=false
+function invalidate(){dirty=true;schedule()}
+function schedule(){if(ui.page&&!scheduled){scheduled=true;requestAnimationFrame(frame)}}
+const fields=Object.entries(airports)
+for(const f of flights)f.search=(f.call+' '+f.hex).toUpperCase()
 const planes=new Path2D('M0 -9 Q1.4 -9 1.5 -2 L7 2 V4 L1.3 2 L1 6 L3 8 V9 L0 8 L-3 9 V8 L-1 6 L-1.3 2 L-7 4 V2 L-1.5 -2 Q-1.4 -9 0 -9')
 // Rasterize the fixed aircraft shape once. Rotate and translate at subpixel
 // precision each frame without tessellating hundreds of paths on both maps.
-const world={flights,airports,ring,log}
-install(world,compiled)
+const world={flights,airports,ring,log,fleet}
 // A delayed exit must never add extra observations to the reference arm.
 for(const f of flights)f.benchmarkEnd=Math.min(f.real.at(-1)[0],f.sim.at(-1)[0])
-for(const p of compiled.plans)if(p.delay){
- const f=flights[p.id]
- for(let i=Math.floor(f.times[0]/60);i<=Math.floor(f.times[3]/60);i++)if(!buckets[i].includes(f))buckets[i].push(f)
-}
+world.display=legDisplay(world,evidence)
+const legOf=f=>f?world.display.byId.get(f.id):null
+let companion=null
+const routes=routeFilter(world,archive,()=>{
+ $('results').hidden=true
+ $('search').value=''
+ select(selected&&routes.includes(selected)?selected:null)
+ roster()
+})
 const sprites=new Map()
 function sprite(color){
  if(!sprites.has(color)){
@@ -93,14 +92,31 @@ function sprite(color){
  }
  return sprites.get(color)
 }
+// Precompute geographic coordinates once. Panning only changes the projection.
+const geography=Object.fromEntries(['us','lakes','borders'].map(k=>[k,(k==='borders'?map[k]:map[k].flat()).map(poly=>poly.map(([x,y])=>[y,x]))]))
+{
+ $('mapNote').textContent='Gray · recorded background'
+ $('sources').querySelector('[data-source=sim]').textContent='Plan'
+}
 const panels=keys.map((key,j)=>{
  const box=document.createElement('article')
- box.innerHTML='<div class="title">'+icon(j?'route':'satellite')+(j?'Simulated':'Recorded ADS-B')+'<span class="live"></span></div><div class="metrics"></div><div class="chart"><canvas></canvas><div class="zoom"><button aria-label="Zoom in">'+icon('plus')+'</button><button aria-label="Zoom out">'+icon('minus')+'</button></div><div class="note"></div></div>'
+ box.innerHTML='<div class="chart"><canvas tabindex="0" aria-label="'+(j?'Simulated':'Recorded')+' airspace. Arrow keys pan, plus and minus zoom."></canvas><div class="title">'+icon(j?'route':'satellite')+'<span class="mapSource">'+(j?('Combined plan'):'Recorded ADS-B')+'</span><span class="live"></span></div><div class="zoom"><button aria-label="Zoom in">'+icon('plus')+'</button><button aria-label="Zoom out">'+icon('minus')+'</button><button title="Fit Atlanta Center" aria-label="Fit ZTL">'+icon('locate-fixed')+'</button></div><div class="note"></div><div class="estimateTag"></div></div>'
  $('maps').append(box)
  const canvas=box.querySelector('canvas'),ctx=canvas.getContext('2d'),base=document.createElement('canvas')
- const panel={key,j,box,canvas,ctx,base}
+ const panel={key,j,box,canvas,ctx,base,hits:[]}
  const buttons=box.querySelectorAll('button')
  buttons[0].onclick=()=>scale(1.8);buttons[1].onclick=()=>scale(1/1.8)
+ buttons[2].onclick=home
+ canvas.onkeydown=e=>{
+  if(e.key==='+'||e.key==='=')scale(1.5)
+  else if(e.key==='-')scale(1/1.5)
+  else if(e.key.startsWith('Arrow')){
+   lon+=((e.key==='ArrowRight')-(e.key==='ArrowLeft'))*50/panel.k/49.5
+   lat+=((e.key==='ArrowUp')-(e.key==='ArrowDown'))*50/panel.k/60
+   invalidate()
+  }else return
+  e.preventDefault()
+ }
  canvas.onwheel=e=>{e.preventDefault();scale(Math.exp(-e.deltaY*.002),panel,e.offsetX,e.offsetY)}
  let drag
  canvas.onpointerdown=e=>{drag=[e.clientX,e.clientY,lat,lon];canvas.setPointerCapture(e.pointerId)}
@@ -108,7 +124,7 @@ const panels=keys.map((key,j)=>{
   if(!drag){
    if(!j&&selected&&showPoints){
     let best=7,hit
-    for(const list of [selected.real,selected.markers])for(const r of list){
+    for(const list of [...selected.side.real.spans.filter(s=>!s.estimate).map(s=>s.path),selected.markers])for(const r of list){
      const [x,y]=panel.xy(r[1],r[2]),d=Math.hypot(x-e.offsetX,y-e.offsetY)
      if(d<best){hit=r;best=d}
     }
@@ -117,9 +133,9 @@ const panels=keys.map((key,j)=>{
      return
     }
    }
-   canvas.title=nearest(e)?.call||'Drag to pan · scroll to zoom';return
+   canvas.title=nearest(e)?.call||'';return
   }
-  lat=drag[2]+(e.clientY-drag[1])/panel.k/60;lon=drag[3]-(e.clientX-drag[0])/panel.k/49.5;dirty=true
+  lat=drag[2]+(e.clientY-drag[1])/panel.k/60;lon=drag[3]-(e.clientX-drag[0])/panel.k/49.5;invalidate()
  }
  function nearest(e){
   let d=16,best
@@ -133,23 +149,29 @@ const panels=keys.map((key,j)=>{
  canvas.onpointercancel=()=>drag=null
  return panel
 })
-for(const el of document.querySelectorAll('[data-icon]'))el.outerHTML=icon(el.dataset.icon)
+function setSource(value){
+ source=value
+ for(const p of panels)p.box.hidden=source!=='both'&&source!==p.key
+ for(const b of $('sources').children)b.setAttribute('aria-pressed',String(b.dataset.source===source))
+ $('viewCount').style.setProperty('--key',source==='sim'?'var(--green)':'var(--blue)')
+ $('maps').classList.toggle('double',source==='both')
+ invalidate()
+}
+for(const b of $('sources').children)b.onclick=()=>setSource(b.dataset.source)
+setSource(source)
 function scale(f,p,x,y){
  const z=Math.min(1800,Math.max(.75,zoom*f))
  if(p){lon+=(x-p.w/2)*(1-zoom/z)/p.k/49.5;lat-=(y-p.h/2)*(1-zoom/z)/p.k/60}
- zoom=z;dirty=true
+ zoom=z;invalidate()
 }
 function background(p){
- const w=p.canvas.clientWidth,h=p.canvas.clientHeight,d=devicePixelRatio
+ const w=p.canvas.clientWidth,h=p.canvas.clientHeight,d=Math.min(2,devicePixelRatio)
  p.w=w;p.h=h;p.k=Math.min(w/460,h/400)*zoom
  const k=p.k
  for(const c of [p.canvas,p.base]){c.width=w*d;c.height=h*d}
  const c=p.base.getContext('2d');c.scale(d,d)
- const sea=c.createRadialGradient(w*.48,h*.48,0,w*.5,h*.5,Math.max(w,h)*.8)
- sea.addColorStop(0,'#14263b');sea.addColorStop(1,'#08111d')
- c.fillStyle=sea;c.fillRect(0,0,w,h)
- c.fillStyle='#203145'
- for(let x=12;x<w;x+=24)for(let y=12;y<h;y+=24)c.fillRect(x,y,1,1)
+ p.airportLabels=[]
+ c.fillStyle='#10151b';c.fillRect(0,0,w,h)
  const xy=p.xy=(y,x)=>[w/2+(x-lon)*49.5*k,h/2-(y-lat)*60*k]
  function line(pts,color,width=1,fill=false){
   c.beginPath()
@@ -157,15 +179,28 @@ function background(p){
   if(fill){c.closePath();c.fillStyle=fill;c.fill()}
   if(color){c.strokeStyle=color;c.lineWidth=width;c.stroke()}
  }
- line(ring,p.j?'#3f837f':'#417ca4',1.5,p.j?'#112b36':'#122940')
- for(const border of map.borders)line(border.map(([x,y])=>[y,x]),'#30465a')
- c.font='10px Mono'
  if(zoom<12){
-  c.setLineDash([4,6])
-  line([[34,-87.8],[34,-80.2]],'#3a5569');line([[31.6,-84],[36.8,-84]],'#3a5569')
-  c.setLineDash([])
-  for(const [s,y,x] of [['NW',35.6,-86],['NE',35.6,-82.6],['SW',32.7,-86],['SE',32.7,-82.6]]){
-   c.fillStyle='#698299';c.fillText('ZTL '+s,...xy(y,x))
+  for(const poly of geography.us)line(poly,null,0,'#1b232c')
+  for(const poly of geography.lakes)line(poly,null,0,'#091523')
+  c.strokeStyle='#243140';c.lineWidth=.65;c.beginPath()
+  for(let i=-100;i<-70;i++){const [x]=xy(0,i);c.moveTo(x,0);c.lineTo(x,h)}
+  for(let i=20;i<50;i++){const [,y]=xy(i,0);c.moveTo(0,y);c.lineTo(w,y)}
+  c.stroke()
+  c.font='12px "IBM Plex Sans"';c.fillStyle='#697e94';c.textAlign='center'
+  for(const [name,y,x] of [['Tennessee',35.8,-86.6],['Alabama',32.85,-86.96],['Georgia',32.74,-83.4],['South Carolina',34.5,-80.8],['North Carolina',35.83,-80.7],['Kentucky',37.1,-84.3]])c.fillText(name,...xy(y,x))
+  c.textAlign='left'
+ }
+ for(const border of geography.borders)line(border,'#415268',1.15)
+ c.setLineDash([7,4])
+ line(ring,p.j?'#4f9e99':'#488fc6',1.5,p.j?'#13443d44':'#17467744')
+ c.setLineDash([])
+ c.font='11px "IBM Plex Mono"'
+ if(zoom<5){
+  const center=xy(...airports.KATL.p)
+  c.strokeStyle='#59789570';c.lineWidth=.8
+  for(const radius of [50,100,150]){
+   c.beginPath();c.arc(...center,radius*k,0,2*Math.PI);c.stroke()
+   c.fillStyle='#89a2b9';c.fillText(radius+' NM',center[0]+6,center[1]-radius*k-4)
   }
  }
  for(const [id,a] of fields){
@@ -174,8 +209,9 @@ function background(p){
   if(k<28){
    if(k<4&&!['KATL','KCLT','KBHM','KCHA','KGSP','KHSV','KCAE','KTYS','KAVL','KCSG','KAHN','KMGM'].includes(id))continue
    if(k<10&&a.size==='small_airport')continue
-   c.fillStyle='#aac1d8';c.fillRect(x-2,y-2,4,4)
-   if(k>1.5||['KATL','KCLT','KBHM','KCHA','KCAE','KTYS'].includes(id))c.fillText(id,x+5,y-4)
+   c.strokeStyle='#9aaec2';c.beginPath();c.arc(x,y,3,0,Math.PI*2);c.stroke();c.fillStyle='#b9cde1'
+   if(['KATL','KCLT'].includes(id))p.airportLabels.push([id,x,y])
+   else if(k>1.5||['KBHM','KCHA','KCAE','KTYS'].includes(id))c.fillText(id,x+5,y-4)
    continue
   }
   for(const [kind,name,poly] of a.surface||[])line(poly,null,0,kind==='Taxiway'?'#495f72':kind==='Apron'?'#283b4c':'#788797')
@@ -194,114 +230,199 @@ function background(p){
  }
  const size=[.05,.1,.2,.5,1,2,5,10,20,50,100].filter(n=>n*k<w*.21).at(-1)||.01
  c.fillStyle='#829bb0';c.fillRect(w-14-size*k,h-14,size*k,2);c.fillText(size+' NM',w-56,h-20)
- p.box.querySelector('.note').textContent=zoom>20?'FAA · OurAirports · © OpenStreetMap':'ZTL · HIGH BOUNDARY'
+ p.box.querySelector('.note').textContent=zoom>20?'FAA · OurAirports · © OpenStreetMap':'FAA NASR · Natural Earth'
 }
 function draw(p){
  const {key,j,ctx:c,box,w,h,xy}=p
- c.drawImage(p.base,0,0);c.save();c.scale(devicePixelRatio,devicePixelRatio)
+ c.drawImage(p.base,0,0);c.save();c.scale(Math.min(2,devicePixelRatio),Math.min(2,devicePixelRatio))
  const f=selected
  function route(){
-  c.lineJoin="round";c.beginPath()
-  for(const r of visiblePath(f,key))c.lineTo(...xy(r[1],r[2]))
-  c.strokeStyle='#091420';c.lineWidth=5;c.stroke()
-  c.strokeStyle=colors[j];c.lineWidth=2.6;c.stroke()
+  for(const {path,estimate} of f.side[key].spans){
+   if(estimate&&!routes.estimates())continue
+   c.lineJoin='round';c.lineCap='round'
+   // Show the full segment, then highlight the portion already flown.
+   const track=new Path2D(),flown=new Path2D()
+   for(let i=0;i<path.length;i++){
+    const r=path[i],prev=path[i-1]
+    const steps=i?Math.min(12,Math.ceil((r[0]-prev[0])/2)):1
+    for(let k=1;k<=steps;k++){
+     const q=k===steps?r:displaySample(path,prev[0]+(r[0]-prev[0])*k/steps)
+     const [x,y]=xy(q[1],q[2])
+     track.lineTo(x,y)
+     if(q[0]<=t)flown.lineTo(x,y)
+    }
+   }
+   const here=displaySample(path,t)
+   if(here)flown.lineTo(...xy(here[1],here[2]))
+   c.strokeStyle='#091420';c.lineWidth=4.5;c.stroke(track)
+   c.strokeStyle=estimate?'#ffe9bf':'#b18c51';c.lineWidth=estimate?2.5:1.8;c.setLineDash(estimate?[5,4]:[]);c.stroke(track)
+   c.strokeStyle=estimate?'#ffe9bf':'#f1c782';c.lineWidth=2.4;c.stroke(flown);c.setLineDash([])
+   for(const r of [path[0],path.at(-1)]){
+    const [x,y]=xy(r[1],r[2])
+    c.fillStyle='#10151b';c.beginPath();c.arc(x,y,3.5,0,2*Math.PI);c.fill();c.lineWidth=1.6;c.stroke()
+   }
+  }
   if(!j&&showPoints){
-   c.fillStyle='#d1f0ff';c.beginPath()
+   c.fillStyle='#ffe4ad';c.beginPath()
    const radius=zoom>8?2.25:1.15
-   for(const r of f.real){
+   for(const span of f.side.real.spans)if(!span.estimate)for(const r of span.path){
     const [u,v]=xy(r[1],r[2])
     if(u<0||v<0||u>w||v>h)continue
     c.moveTo(u+radius,v);c.arc(u,v,radius,0,Math.PI*2)
    }
    c.fill()
-   c.fillStyle='#ffc277'
+   c.fillStyle='#dbb16a'
    for(const r of f.markers){const [u,v]=xy(r[1],r[2]);c.fillRect(u-2,v-2,4,4)}
   }
+  const labels=[]
   if(j)for(const [,name,y,x] of f.route){
    const [u,v]=xy(y,x);c.fillStyle='#ffce77';c.fillRect(u-2,v-2,4,4)
-   if(zoom>4){c.font='11px Mono';c.fillText(name,u+4,v-5)}
+   if(zoom>4&&u>=0&&u<w-46&&v>16&&v<h&&!labels.some(([x,y])=>Math.abs(x-u)<45&&Math.abs(y-v)<15)){
+    labels.push([u,v]);c.font='11px "IBM Plex Mono"'
+    c.strokeStyle='#111a21';c.lineWidth=3;c.strokeText(name,u+4,v-5);c.fillText(name,u+4,v-5)
+   }
   }
  }
  p.hits=[]
- for(const flight of buckets[Math.floor(t/60)]){
-  const r=displaySample(visiblePath(flight,key),t)
-  if(!r)continue
+ for(const flight of world.display.buckets[Math.floor(t/60)]){
+  if(!routes.includes(flight)&&flight!==f&&flight!==companion)continue
+  const point=position(flight,key,t,routes.estimates())
+  if(!point)continue
+  const {r,rows,estimate}=point
   const [x,y]=xy(r[1],r[2])
   if(x<0||x>w||y<0||y>h)continue
-  p.hits.push([x,y,flight,r])
+  p.hits.push([x,y,flight,r,rows,estimate])
  }
- if(f)p.hits.sort((a,b)=>(a[2]===f)-(b[2]===f))
- for(const [x,y,q,r] of p.hits){
+ if(f){
+  p.hits.sort((a,b)=>(a[2]===f)-(b[2]===f))
+  route()
+ }
+ // Keep major airport labels legible without obscuring selectable targets.
+ for(const [id,x,y] of p.airportLabels){
+  const offsets=[[16,-32],[-50,-32],[19,22],[-53,22],[32,-5],[-66,-5]]
+  const place=offsets.find(([dx,dy])=>!p.hits.some(([u,v])=>Math.abs(u-x-dx-17)<21&&Math.abs(v-y-dy-8)<12))
+  if(!place)continue
+  const [dx,dy]=place
+  c.beginPath();c.moveTo(x,y);c.lineTo(x+dx+17,y+dy+8);c.strokeStyle='#889aad';c.stroke()
+  c.fillStyle='#101820';c.fillRect(x+dx,y+dy,34,16)
+  c.fillStyle='#c8d7e4';c.font='11px "IBM Plex Mono"';c.fillText(id,x+dx+4,y+dy+12)
+ }
+ // Reserve the selected data block first. Place other callsigns only in
+ // vacant space so dense airport traffic remains selectable.
+ const blocks=[]
+ function placeLabel([x,y,q,r,,estimate]){
   const active=q===f
-  if(active)route()
-  c.save();c.translate(x,y);c.rotate(r[5]*Math.PI/180)
-  const scale=active?1.05:zoom<2?.62:zoom<10?.74:1
+  if(!active&&q!==companion&&(zoom<=40||p.hits.length>=30))return
+  c.font='11px "IBM Plex Mono"'
+  const telemetry=(r[3]==null?'GND':fmt(r[3])+' ft')+'  '+fmt(r[4])+' kt'
+  const width=Math.ceil(Math.max(c.measureText(active?telemetry:'').width,c.measureText(q.call+(estimate?' · EST':'')).width))+14
+  const height=active?36:20
+  const left=Math.max(3,Math.min(w-width-3,x-width/2))
+  const below=[left,y+24],above=[left,y-height-24]
+  const options=active?[below,above]:[[x+19,y-23],[x-width-19,y-23],[x+19,y+3],[x-width-19,y+3]]
+  const fit=options.find(([u,v])=>u>=0&&v>=0&&u+width<w&&v+height<h&&
+    !blocks.some(b=>u<b.tx+b.width+4&&u+width+4>b.tx&&v<b.ty+b.height+4&&v+height+4>b.ty)&&
+    !p.hits.some(([a,b])=>a>u-11&&a<u+width+11&&b>v-11&&b<v+height+11))
+  if(!fit&&!active)return
+  const [tx,ty]=fit||(y+64>h?above:below)
+  blocks.push({x,y,q,estimate,active,telemetry,tx,ty,width,height})
+ }
+ if(f||zoom>40)for(let i=p.hits.length-1;i>=0;i--)placeLabel(p.hits[i])
+ for(const [x,y,q,r,path,estimate] of p.hits){
+  const active=q===f
+  if(estimate){
+   c.save();c.beginPath();c.arc(x,y,active?20:10,0,2*Math.PI);c.setLineDash([3,3]);c.strokeStyle='#ffe9bf';c.stroke();c.restore()
+  }
+  const bearing=mapBearing(path,r,displaySample)
+  c.save();c.translate(x,y);c.rotate(bearing*Math.PI/180)
+  const scale=active?1.1:zoom<2?(source==="both"?.62:.77):zoom<10?.85:1
   if(active){
    c.beginPath();c.arc(0,0,16,0,2*Math.PI);c.fillStyle='#192b39';c.fill()
-   c.strokeStyle='#ffcf77';c.lineWidth=1.4;c.stroke()
+   c.strokeStyle='#dbb16a';c.lineWidth=1.4;c.stroke()
   }
-  const img=sprite(active?'#ffe09c':r[3]==null?'#ffc277':colors[j]);c.globalAlpha=active?1:f ? .70 : .91
+  const img=sprite(active?'#f0cd8e':r[3]==null?'#bdabc9':j&&q.fleet?.reason?'#9ca8b5':colors[j])
+  const fade=Math.min(1,(t-path[0][0])/5,(path.at(-1)[0]-t)/5)
+  c.globalAlpha=active||q===companion?1:(f ? .62 : .94)*(.38+.62*fade)
   if(q.stationary){
-   c.fillStyle=active?'#ffe09c':'#ffc277';c.beginPath();c.arc(0,0,active?5:3,0,2*Math.PI);c.fill()
+   c.fillStyle=active?'#f0cd8e':'#bdabc9';c.beginPath();c.arc(0,0,active?5:3,0,2*Math.PI);c.fill()
   }else c.drawImage(img,-12*scale,-12*scale,24*scale,24*scale)
   c.restore()
-  if(active||zoom>40&&p.hits.length<30){
-   c.font='11px Mono'
-   const width=Math.ceil(c.measureText(q.call).width)+14
-   const tx=active?Math.max(3,Math.min(w-width-3,x-width/2)):x+19+width>w?x-width-19:x+19
-   const ty=active?(y+48>h?y-44:y+24):y<28?y+3:y-23
-   if(active){
-    c.beginPath();c.moveTo(x,ty>y?y+16:y-16);c.lineTo(x,ty>y?ty:ty+20)
-    c.strokeStyle='#ffcf77';c.lineWidth=1;c.stroke()
-   }
-   c.fillStyle='#08121ef5';c.fillRect(tx,ty,width,20)
-   c.fillStyle=active?'#ffcf7a':'#e7f2ff';c.fillText(q.call,tx+7,ty+14)
+ }
+ for(const {x,y,q,estimate,active,telemetry,tx,ty,width,height} of blocks){
+  if(active){
+   c.beginPath();c.moveTo(x,ty>y?y+16:y-16);c.lineTo(x,ty>y?ty:ty+height)
+   c.strokeStyle='#dbb16a';c.lineWidth=1;c.stroke()
   }
+  c.fillStyle=active?'#dbb16a':'#08121ef5';c.fillRect(tx,ty,width,height)
+  c.fillStyle=active?'#161e29':'#e7f2ff';c.fillText(q.call+(estimate?' · EST':''),tx+7,ty+14)
+  if(active)c.fillText(telemetry,tx+7,ty+29)
  }
- if(f&&p.hits.at(-1)?.[2]!==f)route()
  c.restore()
+ const estimated=p.hits.find(h=>h[2]===f)?.[5]
+ put(box.querySelector('.estimateTag'),estimated?'Estimated position · '+estimated:routes.estimates()?'Dashed · estimate':'Estimates off')
  if(p.lastCount!==p.hits.length){
-  p.lastCount=p.hits.length;box.querySelector('.live').textContent=p.lastCount+' in view'
+  p.lastCount=p.hits.length;box.querySelector('.live').textContent=p.lastCount?p.lastCount+' in view':'None in view'
  }
- if(p.metricFlight===f&&(!f||p.metricTick===Math.floor(t*5)))return
- p.metricFlight=f;p.metricTick=Math.floor(t*5)
- const a=stats[key],b=f?.[key+'Stats']
- const r=f&&(f.stationary&&!j?sample(f.real,t):displaySample(visiblePath(f,key),t))
- const values=f?[[r?r[3]==null?'GND':fmt(Math.round(r[3])):'—','Altitude ft'],[r?Math.round(r[4]):'—','Speed kt'],[r&&!f.stationary&&r[4]>=1?Math.round(r[5])%360+'°':'—','Track'],[b[3]??'—','Est. fuel kg']]:[[fmt(a.depart),'Takeoffs'],[fmt(a.landing),'Landings'],[a.airAlerts??'…','Air alerts'],[fmt(Math.round(a.kg/1000)),'Est. fuel t']]
- box.querySelector('.metrics').title=f?'Current telemetry and estimated fuel for the full baseline segment':'Current air alerts with baseline takeoffs, landings and fuel'
- box.querySelector('.metrics').innerHTML=values.map(([v,k])=>'<div><small>'+k+'</small><b>'+v+'</b></div>').join('')
 }
-let filtered=[],limit=100,plans=[],decisionsOnly=false
+let filtered=[],limit=100,plans=[],decisionsOnly=false,reviewRows=[]
 $('airTotal').textContent=fmt(counts.aircraft)
-const bank=trialBank(world,compiled.cases)
-const bench=openBenchmark({world,bank,cadence,pause:()=>seek(t),jump:(event,key)=>{
+const bank={trials:[]}
+function inspectPair(event,key){
  const [f,g]=event.ids.map(id=>flights[id])
- seek(event.t);select(f)
  const r=sample(f[key],event.t),q=sample(g[key],event.t)
- lat=(r[1]+q[1])/2;lon=(r[2]+q[2])/2;zoom=event.slant<500?70:16;dirty=true
- const route=$('detail').querySelector('.route')
- route.textContent=(key==='real'?'Recorded':'Simulated')+' · '+f.call+' / '+g.call+' · '+clock(event.t)+' UTC · '+event.horizontal.toFixed(3)+' NM · '+Math.round(event.verticalFt)+' ft vertical'
+ seek(event.t);select(f);companion=legOf(g);setSource(key==='legacy'?'real':key)
+ ui.go('airspace')
+ lat=(r[1]+q[1])/2;lon=(r[2]+q[2])/2;zoom=event.type==='surface'?113:event.slant<500?70:16;invalidate()
+ $('encounter').hidden=false
+ $('encounter').textContent=f.call+' / '+g.call+' · '+clock(event.t)+' UTC'+(event.horizontal!=null?' · '+event.horizontal.toFixed(3)+' NM · '+Math.round(event.verticalFt)+' ft vertical':' · '+(event.type==='air'?'Airborne':'Surface')+' alert')
+}
+const bench=openBenchmark({world,bank,cadence,jump:inspectPair})
+const comparison=fleetConflicts(world,ui,inspectPair)
+const readPosition=(f,key)=>position(f,key,t,routes.estimates())?.r
+const detail=inspector({showOperation,now:()=>t,read:readPosition,estimate:(f,key)=>position(f,key,t,routes.estimates())?.estimate,estimates:routes.estimates,log,flights,
+ showMap:f=>{if(!readPosition(f,'real')&&!readPosition(f,'sim'))seek(source!=='real'?f.times[2]:f.times[0]);select(f,true);ui.go('airspace')},
+ report,clear:()=>select(null),filter:f=>{$('aircraft').value=f.call;mode(false);ui.go('atc')},
+ points:()=>showPoints,toggle:()=>{showPoints=!showPoints;if(source==='sim')setSource('real');invalidate();return showPoints}})
+const roster=trafficTable({legCount,getFlights:routes.list,candidates:()=>new Set(world.display.buckets[Math.floor(t/60)]),selected:()=>selected,choose:f=>select(f,true),getState:f=>{
+ const p=readPosition(f,'sim')
+ return p?[p[3]==null?'Ground':'Airborne',(position(f,'sim',t,routes.estimates())?.estimate?'Est. ':'')+fmt(p[3]),fmt(p[4]),p[4]<1?'—':Math.round(p[5])%360+'°']:['Outside time','—','—','—']
 }})
-const comparison=scoreboard(flights,log,compiled.report,(a,b)=>{
- stats.real.airAlerts=a.air;stats.sim.airAlerts=b.air
- for(const p of panels)p.metricFlight=undefined
- dirty=true
-})
-function overview(){
- const saved=log.filter(row=>row.audit?.model)
- plans=saved.filter(row=>row.audit.ok).map(row=>row.audit).sort((a,b)=>a.at-b.at)
- $('applied').textContent=fmt(plans.length)
- $('evaluated').textContent='of '+fmt(saved.length)+' evaluated'
+$('runDetails').onclick=()=>$('agentButton').click()
+$('restart').onclick=()=>{seek(0);home();ui.go('airspace')}
+$('resumeMap').onclick=()=>ui.go('airspace')
+function timeline(){
  const markers=$('markers')
  markers.replaceChildren()
  for(const a of plans){
-  const marker=document.createElement('i')
+  const marker=document.createElement('button')
   marker.style.left=100*a.at/86400+'%'
+  if(fleet){
+   // Previous/next provide keyboard access without extra tab stops.
+   marker.tabIndex=-1
+   marker.title='Original closest approach · '+clock(a.at)+' UTC · '+describeDecision(a,flights,world.review.provider)
+   marker.setAttribute('aria-label',marker.title)
+   marker.onclick=()=>jumpPlan(a)
+  }
   markers.append(marker)
  }
  for(const id of ['prevPlan','nextPlan'])$(id).disabled=!plans.length
- $('featured').hidden=!plans.some(a=>a.at===featuredTime&&a.gap)
- $('markKey').textContent=plans.length?'Luna interventions':'No Luna interventions'
+}
+function overview(){
+ if(fleet){
+  const provider=world.review?.provider==='mock'?'Mock':'Luna'
+  reviewRows=decisionRows(world.review)
+  plans=reviewRows.filter(row=>row.result==='applied')
+  $('decisions').textContent=provider+' decisions'
+  for(const id of ['prevPlan','nextPlan','markKey'])$(id).hidden=!plans.length
+  for(const id of ['prevPlan','nextPlan']){
+   $(id).title=(id==='prevPlan'?'Previous':'Next')+' applied '+provider+' decision'
+   $(id).setAttribute('aria-label',$(id).title)
+  }
+  $('markKey').textContent=provider+' · '+fmt(plans.length)+' applied'
+  $('markKey').title='All applied changes at original closest approach (UTC)'
+  timeline()
+  return
+ }
 }
 function options(){
  const s=$('facility');s.replaceChildren(new Option('All facilities',''))
@@ -310,11 +431,10 @@ function options(){
 }
 function filter(preserve=false){
  const query=$('aircraft').value.trim().toUpperCase()
- filtered=log.filter(row=>{
+ filtered=decisionsOnly?matchDecisions(reviewRows,flights,$('verdict').value,query):log.filter(row=>{
   const [,i,k,id]=row
   if(($('kind').value&&$('kind').value!==k)||($('facility').value&&$('facility').value!==id))return false
-  if(!query||flights[i].search.includes(query))return true
-  return row.caseId!=null&&compiled.cases[row.caseId].ids.some(id=>flights[id].search.includes(query))
+  return !query||flights[i].search.includes(query)
  })
  if(preserve!==true){limit=100;$('feed').scrollTop=0}
  feed()
@@ -323,7 +443,14 @@ function mode(decisions){
  decisionsOnly=decisions
  $('decisions').setAttribute('aria-pressed',String(decisions))
  $('instructions').setAttribute('aria-pressed',String(!decisions))
+ $('kind').hidden=$('facility').hidden=decisions
  $('all').hidden=decisions;$('verdict').hidden=!decisions
+ if(fleet){
+  $('decisionTimeNote').hidden=!decisions
+  const labels=decisions?['UTC','Aircraft','Paired with','Decision / reason']:['UTC','Callsign','Facility','Instruction / disposition']
+  document.querySelectorAll('#atc .logHeader span').forEach((el,i)=>el.textContent=labels[i])
+  $('aircraft').placeholder=decisions?'Filter either aircraft…':'Filter by aircraft…'
+ }
  filter()
 }
 $('instructions').onclick=()=>mode(false)
@@ -331,111 +458,115 @@ $('decisions').onclick=()=>mode(true)
 $('verdict').onchange=()=>filter()
 $('openDecisions').onclick=()=>{
  $('aircraft').value=$('kind').value='';$('verdict').value='applied'
- options();mode(true)
+ options();mode(true);ui.go('atc')
 }
 function jumpPlan(a){
  if(!a)return
- seek(a.at)
- select(flights[a.id],true)
+ {
+  const f=flights[a.id],g=flights[a.other]
+  // A release shift can move a flight entirely off the original encounter time.
+  const r=sample(f.sim,a.at),q=sample(g.sim,a.at)
+  ui.go('airspace')
+  seek(a.at);select(f);companion=legOf(g);setSource('sim')
+  const center=r||q||sample(f.fleet.path||f.real,a.at)||sample(g.fleet.path||g.real,a.at)
+  if(r&&q){
+   lat=(r[1]+q[1])/2;lon=(r[2]+q[2])/2
+   zoom=Math.min(20,250/Math.max(Math.abs(r[1]-q[1])*60,Math.abs(r[2]-q[2])*49.5))
+  }else if(center){
+   lat=center[1];lon=center[2];zoom=12
+  }
+  $('encounter').hidden=false
+  const absent=[!r&&f.call,!q&&g.call].filter(Boolean)
+  $('encounter').textContent=describeDecision(a,flights,world.review.provider)+' · Original closest approach '+clock(a.at)+' UTC'+
+   (absent.length?' · Outside revised flight window at this time — '+absent.join(' / '):'')
+ }
 }
 $('nextPlan').onclick=()=>jumpPlan(plans.find(a=>a.at>t+.1)||plans[0])
 $('prevPlan').onclick=()=>jumpPlan(plans.findLast(a=>a.at<t-.1)||plans.at(-1))
-function actionSummary(a){
- const pair=compiled.cases[a.key].ids
- return a.actions.map(x=>{
-  const name=flights[pair[x.aircraft]].call
-  const parts=[x.altitudeFt&&(x.altitudeFt>0?'+':'−')+fmt(Math.abs(x.altitudeFt))+' ft',
-   x.speedKt&&(x.speedKt>0?'+':'−')+Math.abs(x.speedKt)+' kt',
-   x.turnDeg&&Math.abs(x.turnDeg)+'° '+(x.turnDeg>0?'right':'left'),
-   x.delaySec&&(x.delaySec>0?'Delay ':'Advance ')+Math.abs(x.delaySec)+' s',x.via?.join(' → ')].filter(Boolean)
-  return '<div class="actionLine"><b>'+clean(name)+'</b><span>'+clean(parts.join(' · ')||x.effect.slice(0,44))+'</span></div>'
- }).join('')
-}
 let lastFeed
 function feed(){
+ if(ui.page!=='atc')return
  const result=$('verdict').value
- const rows=decisionsOnly?filtered.filter(r=>r.audit?.model&&(result==='all'||r.audit.ok===(result==='applied'))):filtered
+ const rows=filtered
  let end=rows.length
  if(!full&&!decisionsOnly){
   let left=0
   while(left<end){const mid=(left+end)>>1;if(rows[mid][0]<=t)left=mid+1;else end=mid}
   lastFeed=end
  }
- $('n').textContent=fmt(end)+(decisionsOnly?' plans · full day':full?' messages · full day':' messages so far')
+ const review=decisionsOnly
+ if(review)document.querySelector('#atc .logHeader span:nth-child(2)').textContent=result==='applied'?'Changed':'Aircraft'
+ $('n').textContent=fmt(end)+(review?' decisions · full day':decisionsOnly?' plans · full day':full?' messages · full day':' messages so far')
  const frag=document.createDocumentFragment()
  const recent=rows.slice(Math.max(0,end-limit),end).reverse()
- // Keep the selected maneuver in sight while newer messages arrive.
- if(selected&&!full&&!decisionsOnly){
-  const pinned=plans.findLast(a=>flights[a.id]===selected&&a.at<=t&&t-a.at<300)
-  const pinnedRow=pinned&&rows.find(row=>row.audit===pinned)
-  if(pinnedRow){
-   const index=recent.indexOf(pinnedRow)
-   if(index>=0)recent.splice(index,1)
-   recent.unshift(pinnedRow)
-  }
- }
  for(const row of recent){
-  const [at,i,k,id,msg]=row,f=flights[i],a=row.audit,el=document.createElement('button')
-  if(f===selected)el.className='chosen'
-  const applied=a?.model&&a.ok
-  const tag='<small class="facility">'+clean(id)+' · '+clean(k)+'</small>'
-  if(applied){
-   el.classList.add('approved')
-   el.innerHTML='<div class="feedhead">'+icon('shield-check')+'Luna · Applied<time>'+clock(a.at)+'</time></div>'+tag+
-    (a.actions?actionSummary(a):clean(a.label))+
-    (a.gap&&a.gap[1]!=null&&a.gap[0]!==a.gap[1]?'<div class="gap">Simulated gap <b>'+fmt(a.gap[0])+' → '+fmt(a.gap[1])+' ft</b></div>':'')
-   el.title='Open the verified maneuver. The gap compares simulated vertical spacing before and after Luna at encounter onset.'
-  }else{
-   el.innerHTML='<div class="feedhead"><b>'+clean(f.call)+'</b>'+tag+'<time>'+clock(at)+'</time></div>'+
-    '<div class="message">'+clean(a?.model&&!a.ok?'Rejected · '+a.why:msg)+'</div>'
-   if(row.source&&!a){
-    const origin=document.createElement('small')
-    origin.className='source';origin.textContent=row.source==='LLM'?'Luna maneuver':row.source
-    el.append(origin)
-   }
-   if(a?.model&&!a.ok&&decisionsOnly){
-    const prop=document.createElement('div')
-    prop.className='reason';prop.textContent=a.suggestion;el.append(prop)
-   }
+  if(review){
+   const {at,id,other,decision,result}=row,el=document.createElement('button')
+   const applied=result==='applied',label=decisionLabel(result)
+   el.classList.toggle('approved',applied)
+   el.classList.toggle('chosen',legOf(flights[id])===selected&&at===t)
+   el.innerHTML='<time>'+clock(at)+'</time><b>'+clean(flights[id].call)+'</b><span class="pairCall">'+clean(flights[other].call)+'</span>'+
+    '<div class="message"><strong>'+(applied?icon('shield-check'):'')+label+'</strong> · '+clean(decision.reason)+'</div>'
+   el.title='Inspect at original closest approach · '+describeDecision(row,flights,world.review.provider)
+   if(result==='archived'){
+    el.title='Archived · Inspect the earlier proposal without changing the active flight'
+    el.onclick=()=>{select(flights[id]);$('encounter').hidden=false;$('encounter').textContent='Archived · '+clock(at)+' UTC · '+describeDecision(row,flights,world.review.provider)}
+   }else el.onclick=()=>jumpPlan(row)
+   frag.append(el)
+   continue
   }
-  el.onclick=()=>{if(a?.model)jumpPlan(a);else{seek(at);select(f,true)}}
+  const [at,i,k,id,msg]=row,f=flights[i],el=document.createElement('button')
+  if(legOf(f)===selected)el.className='chosen'
+  el.innerHTML='<time>'+clock(at)+'</time><b>'+clean(f.call)+'</b><small class="facility">'+clean(id)+' · '+clean(k)+'</small><div class="message">'+clean(msg)+'</div>'
+  el.onclick=()=>showOperation(f,Math.max(f.times[2],Math.min(f.times[3],at)))
   frag.append(el)
  }
  if(end>limit){
-  const more=document.createElement('button');more.textContent='Show earlier '+(decisionsOnly?'plans':'instructions');more.onclick=()=>{limit+=100;feed()};frag.append(more)
+  const more=document.createElement('button');more.textContent='Show earlier '+(review?'decisions':decisionsOnly?'plans':'instructions');more.onclick=()=>{limit+=100;feed()};frag.append(more)
  }
  if(!end){
   const empty=document.createElement('p')
   empty.className='empty';empty.textContent=decisionsOnly?'No saved plans match these filters.':'No messages match this time and selection.'
-  frag.append(empty)
+  if(review)empty.textContent=world.review?'No decisions match. Change the outcome or reset the aircraft filter.':'Choose Load saved Luna run to see verified local decisions. No model call is needed.'
+  if(!review||world.review||$('atcLoadStatus').hidden)frag.append(empty)
  }
  $('feed').replaceChildren(frag)
 }
 function select(f,center=false){
- selected=f;dirty=true;$('results').hidden=true
- if(!f){$('detail').innerHTML=icon('crosshair')+'Select an aircraft to compare tracks<span class="space"></span><span class="legendGround">Ground</span><span class="baseline">Full-day totals</span>';feed();return}
+ f=legOf(f)
+ companion=null
+ selected=f;put($('focusCall'),f?'Selected  '+f.call:'');invalidate();$('results').hidden=true
+ detail.show(f)
+ if(!f){feed();return}
  if(center){
-  const r=sample(f.sim,t)||sample(f.real,t)||f.real[0]
+  const r=readPosition(f,'sim')||readPosition(f,'real')||f.real[0]
   lat=r[1];lon=r[2];zoom=r[3]==null?110:2
  }
- const info=([id,why])=>'<span title="'+clean(why)+'">'+clean(id)+'</span>'
- $('detail').innerHTML='<div class="space"><b>'+clean(f.call)+' · '+clean(f.type)+' · '+f.hex.toUpperCase()+'</b> &nbsp; '+info(f.origin)+' → '+info(f.dest)+'<div class="route">'+(f.stationary?'Stationary · Insufficient movement to infer a flight path':'Inferred · '+(f.route.map(r=>clean((r[4]?r[4]+' / ':'')+r[1])).join(' › ')||'Track guides only'))+'</div></div><button id="points" aria-pressed="'+showPoints+'" title="Toggle recorded positions. Amber squares mark same-time or missing-altitude reports.">'+fmt(f.real.length+f.markers.length)+' points</button><button id="only">Filter ATC</button><button id="compare">Flight metrics</button><button id="deselect" aria-label="Clear selection">×</button>'
- $('points').onclick=()=>{showPoints=!showPoints;$('points').setAttribute('aria-pressed',String(showPoints));dirty=true}
- $('only').onclick=()=>{$('aircraft').value=f.call;filter()}
- $('compare').onclick=()=>report(f);$('deselect').onclick=()=>select(null);feed()
+ feed()
 }
-function seek(at){playing=false;$('pace').textContent='';$('play').innerHTML=icon('play');t=Math.max(0,Math.min(86399,at));dirty=true;feed()}
+function setPlaying(value){
+ playing=value
+ $('play').innerHTML=icon(value?'pause':'play')
+ $('play').setAttribute('aria-label',value?'Pause replay':'Play replay')
+ put($('playState'),value?'Playing':'Paused')
+ $('playState').classList.toggle('playing',value)
+}
+function seek(at){
+ setPlaying(false);$('pace').textContent=''
+ t=Math.max(0,Math.min(86399,at));invalidate();feed()
+}
 function airport(jump){
  const a=airports[$('airport').value]
- if(!a){$('airport').value='KATL';return airport(jump)}
- const e=a.events?.find(e=>e[0]>t+1)||a.events?.[0]
- if(jump&&e){seek(e[0]);select(e[1])}else select(null)
- ;[lat,lon]=a.p;zoom=113;dirty=true
- if(!e)$('detail').textContent='No connected surface movement in this airport’s replay. '+(!a.extra&&!a.run.length?'No runway geometry available. ':'')+(!a.lines&&!a.surface?'No mapped taxiways.':'')
- if(e&&!jump)$('detail').textContent=fmt(a.events.length)+' surface movements. Use Next movement to jump to the next track. '+(!a.lines&&!a.surface?'No mapped taxiways.':'')
+ if(!a){if(!jump)return home();$('airport').value='KATL';return airport(jump)}
+ const e=a.visibleEvents.find(e=>e[0]>t+1)||a.visibleEvents[0]
+ if(jump&&e)return showOperation(e[1],e[0])
+ select(null)
+ ;[lat,lon]=a.p;zoom=113;invalidate()
+ if(!e)$('detail').textContent='No surface movement with the current filters. '+(!a.extra&&!a.run.length?'No runway geometry available. ':'')+(!a.lines&&!a.surface?'No mapped taxiways.':'')
+ if(e&&!jump)$('detail').textContent=fmt(a.visibleEvents.length)+' surface movements. Use Next movement to jump to the next track. '+(!a.lines&&!a.surface?'No mapped taxiways.':'')
 }
 function home(){lat=34.3;lon=-84.05;zoom=1;$('airport').value='';select(null)}
-$('home').onclick=home;$('airport').onchange=()=>airport(false);$('jump').onclick=()=>airport(true)
+$('airport').onchange=()=>airport(false);$('jump').onclick=()=>airport(true)
 $('kind').onchange=options;$('facility').onchange=filter;$('aircraft').oninput=filter
 $('all').onclick=()=>{full=!full;$('all').textContent=full?'Up to now':'Full day';filter()}
 $('clear').onclick=()=>{$('aircraft').value='';$('kind').value='';options()}
@@ -443,91 +574,132 @@ $('search').oninput=()=>{
  const q=$('search').value.trim().toUpperCase(),box=$('results')
  box.replaceChildren();box.hidden=!q
  if(!q)return
- for(const f of flights.filter(f=>f.search.includes(q)).sort((a,b)=>a.times[0]-b.times[0]).slice(0,40)){
-  const el=document.createElement('button');el.textContent=f.call+' · '+f.hex+' · '+clock(f.times[0])
-  el.onclick=()=>{seek(f.times[0]);select(f,true);$('search').value=''};box.append(el)
+ for(const [id,a] of fields.filter(([id])=>id===q||id==='K'+q).slice(0,2)){
+  const el=document.createElement('button')
+  el.textContent=id+' · Airport · '+fmt(a.visibleEvents.length)+' movements'
+  el.onclick=()=>{$('airport').value=id;airport(false);$('search').value='';box.hidden=true}
+  box.append(el)
  }
- if(!box.children.length)box.textContent='No matching flights'
+ for(const f of routes.list().filter(f=>f.search.includes(q)).sort((a,b)=>a.times[0]-b.times[0]).slice(0,40)){
+  const el=document.createElement('button');el.textContent=f.call+' · '+f.origin[0]+' → '+f.dest[0]+' · '+f.utc+' UTC · '+f.hex
+  el.onclick=()=>{seek(source!=='real'?f.times[2]:f.times[0]);select(f,true);$('search').value=''};box.append(el)
+ }
+ if(!box.children.length)box.textContent='No matches in visible traffic. Check route filters.'
 }
 document.addEventListener('click',e=>{if(!$('find').contains(e.target))$('results').hidden=true})
-function play(){then=performance.now();playing=true;$('play').innerHTML=icon('pause')}
-$('play').onclick=()=>playing?seek(t):controllers.start()
+function play(){then=performance.now();setPlaying(true);schedule()}
+$('play').onclick=()=>playing?seek(t):play()
 $('time').oninput=()=>seek(+$('time').value)
 $('ticks').innerHTML=Array.from({length:9},(_,i)=>'<span>'+String(i*3).padStart(2,'0')+'h</span>').join('')
 function present(value){
  document.body.classList.toggle('presenting',value)
+ $('present').setAttribute('aria-label',value?'Exit presentation':'Present airspace')
  $('present').innerHTML=icon(value?'x':'maximize')+(value?'Exit presentation':'Present')
  $('present').setAttribute('aria-pressed',String(value))
- dirty=true
+ invalidate()
 }
 $('present').onclick=()=>present(!document.body.classList.contains('presenting'))
 document.addEventListener('keydown',e=>{
  if(document.querySelector('dialog[open]'))return
- if(e.key==='Escape')present(false)
+ if(e.key==='Escape'){$('results').hidden=true;present(false)}
+ if(e.key==='/'&&ui.page==='airspace'&&!e.target.matches('input,select')){e.preventDefault();$('search').focus()}
+ if(e.key==='Enter'&&e.target===$('search')&&!$('results').hidden&&$('search').value.trim())$('results').querySelector('button')?.click()
  if(e.code==='Space'&&!e.repeat&&!e.target.closest('select,button,input,a,summary')){
   e.preventDefault();$('play').click()
  }
 })
-function report(f){
- $('metricsTitle').textContent=f?f.call+' · Flight metrics':'Full-day metrics'
- const rows=f?['Distance (NM)','Elapsed (s)','Surface (s)','Estimated airborne fuel (kg)'].map((s,i)=>[s,f.realStats[i],f.simStats[i]]):Object.entries({miles:'Distance (NM)',hours:'Time in region (h)',surface:'Surface time (min)',depart:'Takeoffs',landing:'Landings',kg:'Estimated airborne fuel (kg)',modeled:'Segments with fuel model'}).map(([k,s])=>[s,stats.real[k],stats.sim[k]])
- const comparisons=f?[f]:flights
- const errors=comparisons.filter(q=>q.error!=null).map(q=>q.error)
- const avg=arr=>arr.reduce((a,b)=>a+b,0)/arr.length
- const errorText=errors.length?'Mean horizontal difference '+avg(errors).toFixed(2)+' NM across overlapping airborne times (30 s samples, equal segment weights). ':''
- const landingText=f?(f.delta==null?'':'Simulated touchdown '+Math.round(Math.abs(f.delta))+' s '+(f.delta<0?'earlier.':'later.')):'Mean absolute touchdown difference '+Math.round(avg(landingErrors))+' s across '+fmt(landingErrors.length)+' paired landings.'
- $('report').innerHTML=(f?'':'<button id="compareDay">Compare conflicts with ADS-B →</button>')+'<p>Baseline totals use the original model inputs. Recorded playback and conflict screens use the restored archive reports. Simulated playback includes verified changes.</p>'+'<p>'+(f?clean(f.call)+' · '+clock(f.times[0])+' UTC':'Full UTC day · '+fmt(counts.aircraft)+' aircraft · '+fmt(counts.legs)+' estimated legs · '+fmt(flights.length)+' segments')+'</p><table><tr><th>Metric</th><th>Recorded</th><th>Simulated</th></tr>'+rows.map(row=>'<tr>'+row.map(v=>'<td>'+(v==null?'—':fmt(v))+'</td>').join('')+'</tr>').join('')+'</table><p>'+errorText+landingText+'</p><details><summary>Sources, methodology and limitations</summary><p>Observed ADS-B from adsb.lol, clipped to the FAA ZTL high-altitude footprint at all heights. A segment can end at a gap or a boundary. Both endpoints have evidence on '+fmt(counts.matched)+' segments. Proximity matches can be wrong. Fixes and airway labels are inferred from FAA NASR, not verified filings.</p><p>The simulation uses the same entry and observed speed and altitude profiles, smooth route guides, GFS winds and modeled taxi speeds on observed ground tracks. Fuel uses supported OpenAP types at 80% starting mass with grid limits. Neither side has measured fuel or schedule data.</p><p>The conflict comparison scans current trajectories separately. A proximity alert cannot establish an operational violation. Stationary reports with insufficient movement for flight are held in place.</p><p>'+counts.agents+' local rule-based agents · '+counts.holds+' departure holds · '+counts.changes+' segments with altitude changes. Four geographic ZTL sectors and terminal assignments are approximations. All messages are simulated. Research only.</p><p>'+counts.taxi+' of '+counts.airports+' airport records have taxiway mapping. '+groundFields.length+' airports have connected surface tracks in this replay. Geometry from FAA, OurAirports and © OpenStreetMap contributors (ODbL). Chart dates vary. See ZTL.md for coverage.</p></details>'
- if(!f)$('compareDay').onclick=()=>{$('metricsDialog').close();comparison.open()}
- $('metricsDialog').showModal()
+function report(f){return fleetReport(f,world)}
+report();$('close').onclick=()=>$('metricsDialog').close()
+comparison.update()
+overview()
+function showOperation(f,at){
+ const r=sample(f.sim,at)
+ if(!r)return
+ ui.go('airspace');setSource('sim')
+ seek(at);select(f)
+ lat=r[1];lon=r[2]
+ zoom=r[3]==null?155:r[3]>5000?11:85
+ const event=f.terminal?.events.find(e=>Math.abs(e.at-at)<1)
+ if(event)$('airport').value=event.id
+ else if(f.terminal)$('airport').value=f.terminal.events.reduce((a,b)=>Math.abs(a.at-at)<Math.abs(b.at-at)?a:b).id
+ else $('airport').value=''
+ invalidate()
 }
-$('info').onclick=()=>report();$('close').onclick=()=>$('metricsDialog').close()
-let initialized=false,verified=0
-const controllers=await setup({remember:bank.remember,play,world,compiled,rows:()=>filtered,now:()=>t,pause:()=>seek(t),go:a=>{seek(a.at);select(flights[a.id],true)},refresh:()=>{
- for(const f of flights.filter(f=>f.changed)){
-  for(let i=Math.floor(f.times[0]/60);i<=Math.floor(f.times[3]/60);i++)if(!buckets[i].includes(f))buckets[i].push(f)
- }
+function showMovement(e,kind){
+ const at=kind==='Hold'?e.f.terminal.hold.at:kind==='Taxi'?(e.edge+e.at+(e.dep?-1:1)*e.roll)/2:e.at
+ $('airport').value=e.id
+ showOperation(e.f,at)
+}
+const example=terminalControls(world,showMovement)
+ui.connected(true)
+options()
+await reviewPanel(world,()=>{
+ world.display=legDisplay(world,evidence)
+ selected=legOf(selected);companion=legOf(companion)
+ routes.refresh()
+ detail.show(selected)
+ panels[1].box.querySelector('.mapSource').textContent=title(world.review)
+ $('sessionSource').textContent='Atlanta Center · '+title(world.review)
+ $('benchSide').options[1].text=title(world.review)
  overview()
- const n=log.filter(row=>row.audit?.ok).length
- if(initialized&&n!==verified){comparison.update();bench.invalidate()}
- verified=n
- filter(true);dirty=true
-}})
-initialized=true;comparison.update()
-overview();options()
+ filter()
+ comparison.update();bench.invalidate();report();roster();invalidate()
+},()=>seek(t),()=>{$('verdict').value='applied';mode(true)},read)
 function showFeatured(){
- const opening=plans.find(a=>a.at===featuredTime&&a.gap)
- $('search').value=$('kind').value=$('aircraft').value=''
- full=false;$('all').textContent='Full day';$('verdict').value='applied'
- home();options();mode(false)
- seek(opening&&controllers.readyUntil>=featuredTime?featuredTime:0)
- if(opening&&t===featuredTime)select(flights[opening.id])
+ if(!example)return
+ setSource('sim')
+ seek(Math.max(example.f.times[2],example.at-27))
+ select(example.f)
+ $('airport').value=example.id
+ ;[lat,lon]=airports[example.id].p;zoom=86
 }
-$('featured').onclick=showFeatured
+$('featured').onclick=()=>{showFeatured();ui.go('airspace')}
+$('regionView').onclick=()=>{home();ui.go('airspace')}
 showFeatured()
-$('loading').remove()
-new ResizeObserver(()=>dirty=true).observe($('maps'))
-let then=performance.now(),lastClock=-1,lastSidebar=0
-document.addEventListener('visibilitychange',()=>{then=performance.now()})
+let then=performance.now(),lastClock=-1,lastSidebar=0,lastTick=-1
+ui.mount(page=>{
+ present(false)
+ if(page==='atc')feed()
+ if(page==='conflicts')comparison.list()
+ if(page==='analytics')bench.enter()
+ invalidate()
+})
+new ResizeObserver(invalidate).observe($('maps'))
+document.addEventListener('visibilitychange',()=>{then=performance.now();if(!document.hidden)invalidate()})
 function frame(now){
+ scheduled=false
+ if(document.hidden)return
  const dt=Math.max(0,Math.min(.08,(now-then)/1000))
  then=now
- if(dirty||playing&&!document.hidden){
-  if(playing&&!document.hidden){
-   t=controllers.advance(t,dt,playback.speed)
-   if(t>=86400)seek(0)
-  }
-  for(const p of panels){if(dirty)background(p);draw(p)}
-  if(lastClock!==Math.floor(t)||dirty){
-   lastClock=Math.floor(t);$('time').value=lastClock;$('time').style.setProperty('--pct',(100*t/86400)+'%');$('clock').textContent=clock(t)
-  }
-  if(now-lastSidebar>200&&!full&&!decisionsOnly&&filtered[lastFeed]?.[0]<=t){
-   lastSidebar=now
-   if($('feed').scrollTop<5)feed()
-  }
-  dirty=false
+ if(playing){
+  t+=dt*playback.speed
+  if(t>=86400)seek(0)
  }
- requestAnimationFrame(frame)
+ if(ui.page==='airspace'){
+  const shown=panels.filter(p=>!p.box.hidden)
+  for(const p of shown){if(dirty)background(p);draw(p)}
+  const outside=(selected&&!routes.includes(selected))||(companion&&!routes.includes(companion))
+  if(dirty)put($('scopeNote'),outside?'Inspection includes filtered traffic':legCount(routes.list()))
+  put($('viewCount'),source==='both'?'ADS-B / Plan':source==='real'?'ADS-B':'Plan')
+ }
+ if(lastTick!==Math.floor(t*4)||dirty){
+  detail.tick();lastTick=Math.floor(t*4)
+ }
+ if(lastClock!==Math.floor(t)||dirty){
+  lastClock=Math.floor(t);$('time').value=lastClock;$('scrub').style.setProperty('--pct',(100*t/86400)+'%');put($('clock'),clock(t))
+  $('time').setAttribute('aria-valuetext',clock(t)+' UTC')
+  roster()
+ }
+ if(ui.page==='atc'&&now-lastSidebar>350&&!full&&!decisionsOnly&&filtered[lastFeed]?.[0]<=t){
+  lastSidebar=now
+  if($('feed').scrollTop<5&&!$('feed').contains(document.activeElement))feed()
+ }
+ dirty=false
+ if(playing)schedule()
 }
-requestAnimationFrame(frame)
 }
-start().catch(e=>{$('loading').textContent='Replay failed to load. '+e.message;console.error(e)})
+start().catch(e=>{
+ $('loading').innerHTML='<div role="alert">Replay unavailable<small>Check the local server and track files.</small><button id="retry">Reload replay</button></div>'
+ $('retry').onclick=()=>location.reload()
+ console.error(e)
+})

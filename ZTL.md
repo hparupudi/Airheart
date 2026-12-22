@@ -1,21 +1,167 @@
-# Atlanta Center replay
+# Atlanta Replay
 
-Run `node server.js` from this folder using Node 22 or later. Open [Flight Lab](http://127.0.0.1:8787). The ZTL view loads a precomputed day locally. Playback uses local data. Optional controller preparation contacts OpenAI. National view opens the earlier simulator, including its optional network features. Run `npm test` for offline checks.
+Run `node server.js` from this folder using Node 22 or later. Open [Flight Lab](http://127.0.0.1:8787) or use the port printed by the server. All six views share a single simulation. Legacy mode URLs and `november.html` retain valid section anchors. Choose **ADS-B** or **Split** within Airspace for the record. This is offline research only.
+
+**Simulation** lists runway, taxi and hold events by airport. The inspector jumps to each event. **ATC Instructions** includes a decision outcome filter and search by either participant. Only accepted changes reverified against the current plan receive markers. Marker times are original closest approaches. Opening an archived result preserves the clock. **Analytics** includes a breakdown of unchanged airport plans. A local-to-local flight is counted at each endpoint and only once in the overall count.
+
+The default schedule uses `public/ztl/schedule.json`. Startup reads the saved local report and `schedule-review.json`, verifies hashes for the fleet, schedule and report, then installs only the compatible subset. The schedule stays deterministic if verification fails. No provider request is needed. Restore deterministic in Simulation to see the result without the saved review. A review cannot edit a segment with any reserved ground event. An eligible airborne change can still affect a segment with no airport reservation.
+
+## Current Phase 3 model
+
+The planner retries unresolved segments against the updated full-day reservations, with KATL first in that pass. It explores additional approaches, speed changes, departure times, holds and mapped parking alternatives. A candidate must meet the same time, aircraft and airborne count screens described below. A retained Phase 2 route has no inferred touchdown or taxi. Fallback labels describe a blocking screen, not a unique cause or a proof that no other schedule exists.
+
+The scheduler checks moving points (including the connection to the runway) against modeled and available fixed ground tracks at each linked field. A continuous 0.015 NM center-distance screen tests simultaneous positions on linear legs, including opposing traffic and junctions. Directly intersecting runway axes share occupied intervals with an eight-second buffer. A blocked candidate can use a different mapped taxi path or a later movement after fresh airborne checks. No gate assignment, complete surface map, aircraft footprints, pushback, or all-day parking inventory is available. A ground track without a connected taxi route gets a runway roll only. Fixed observations can be missing and conflicts between two immutable tracks are not resolved.
+
+The October 29 [STARDP](https://nfdc.faa.gov/webContent/28DaySub/2026-10-29/STARDP.zip) archive supplies lateral fixes. [FAA CIFP cycle 2611](https://aeronav.faa.gov/Upload_313-d/cifp/CIFP_261029.zip) supplies matching runway branches, common routes and supported restrictions. Only matching airport, direction, runway and ordered fix sequences are labeled. En-route transitions are not inferred. Unmatched candidates use modeled vectors. Modeled connections include runway extensions, headings, fly-by arcs and vectors. A supported initial climb minimum is checked at the modeled climb point. The altitude fit screens exact, minimum, maximum and supported window constraints within climb/descent bounds. A speed ceiling uses wind-adjusted true airspeed as a conservative proxy, without instrument airspeed calibration. Restrictions use nearby modeled samples within 1.5 NM, not exact crossing times. Unsupported path types are skipped. This does not implement full chart restrictions, aircraft equipment eligibility, terrain, missed approaches, actual clearances, runway configuration history, or regulatory validation.
+
+### Rebuild and verify
+
+Use the original November 13 weather and OpenAP files and both matching archives. The builder writes a separate overlay. Rebuild the offline review proof after any trajectory change, then run the comparison again without the pack flag. Supplying sources adds branch and wind checks. The optional CSV directory must exist.
+
+```sh
+node --max-old-space-size=7200 scripts/terminal.js STARDP.zip visits.json performance.json.gz CIFP.zip
+node --max-old-space-size=6600 scripts/audit-terminal.js --sources STARDP.zip CIFP.zip visits.json --csv /path/to/output
+node --max-old-space-size=6600 scripts/combined-review.js --pack
+node --max-old-space-size=6600 scripts/combined-review.js
+npm test
+```
+
+Use `--standalone` on either audit to verify the preserved `terminal.json` and its original compatibility check. The following historical notes describe the earlier builds and archived interfaces.
+
+## Standalone Phase 3 reference
+
+### Coverage and limits
+
+The 13 November build attempts terminal changes on 4,733 eligible planned segments. It schedules 2,932, with 3,300 movements across 114 airports. Both endpoints can be local. The remaining 1,801 retain their Phase 2 paths and display a fallback reason. Overflights, excluded traffic and all 5,603 fixed segments stay in the population. A fallback aircraft can still appear at an airport reference point. Only scheduled movements appear in the Terminal airport navigation and board.
+
+- Published lateral fix sequences come from the [FAA STARDP archive for October 29](https://nfdc.faa.gov/webContent/28DaySub/2026-10-29/STARDP.zip). The planner uses airport-associated branches, filters direction and detour geometry, and constructs fly-by arcs, runway extensions and direct links. 803 departures and 323 arrivals use procedure fixes. Other scheduled operations use modeled vectors. Runway applicability, equipment authorization, altitude and speed restrictions on individual fixes, missed approaches, terrain and chart legality are outside the model.
+- Runway length screening uses group assumptions. Archived forecast wind determines the preferred end of each strip at the original event time. The scheduler considers alternatives in traffic order and tests revised timing, temporary speed reductions and modeled level racetracks. Wind, wake grouping and every slot interval are research approximations. The model does not reproduce live weather, actual runway configurations or ATC clearances.
+- A slot reserves a physical runway across both directions. Additional spacing depends on movement and modeled leader and follower categories. The scheduler checks mapped crossings, short parking reservations and nearby observed fixed-traffic occupancy. Taxi routes use the bundled centerline network with short modeled runway connectors and estimated parking locations on aprons or at line ends. Stand numbers are local node identifiers. 3,020 movements have taxi routes. The rest end or begin with a runway roll. There is no gate inventory, taxiway collision resolver, intersecting-runway dependency model or complete airport surface surveillance.
+- Supported profiles use the local OpenAP aircraft mass, thrust, wing area and cruise data. Other types use group profiles. Estimated fuel covers 4,440 planned segments using 80% maximum starting mass, forecast wind, bounded flow interpolation, idle taxi and modeled takeoff flow. The flight report gives the time spent at model bounds. No fuel is inferred for unsupported types or fixed traffic.
+- A candidate must fit within the day and same-aircraft windows. The full-fleet reservation index checks total, close-or-closer and under-500-ft episode counts for the affected flight at both altitude scopes. Equal counts may involve different pairs or durations. The packed result is rechecked by continuous full-day scans. Ground time and display estimates do not enter airborne metrics. Counts are research proxies and cannot demonstrate real-world safety or fuel savings.
+
+| Airborne episodes | Recorded | Fleet Plan | Terminal |
+|---|---:|---:|---:|
+| All altitudes | 9,028 | 8,578 | 7,010 |
+| Under 500 ft slant distance | 18 | 15 | 13 |
+| Both aircraft ≥ 10,000 ft | 655 | 170 | 101 |
+
+## Phase 2 and earlier reference
+
+The following describes earlier interfaces. Their modes are retired. The original data and saved results remain available for comparison and rollback.
+
+- **Airspace** opens on a revised route. Use **Example route** or select a flight to see its profile, route and planning decision. On the right, gray airborne symbols represent fixed recorded traffic. Gold marks selection. Recorded and planned arrival times can differ. The plan ends at a modeled airport point or the regional exit. Airport movement navigation still uses recorded events.
+- **Traffic** and map filters retain Phase 1's endpoint and continuity checks on the source record. A plan is eligible independently of the display filters. The inspector identifies recorded background and gives its reason. Use **Show all → Apply** to inspect all segments.
+- **Conflicts** shows all-altitude airborne episodes. Filter by aircraft, altitude at closest approach, or whether a pair includes a planned aircraft. Opening a pair temporarily reveals both participants. Classifying a whole episode by its closest point differs from clipping tracks to 10,000 ft before scanning.
+- **ATC Instructions → Deterministic plans** lists offline plans at flight start. Choose **Load saved Luna run** to open the full local review without a model call, or open `/?review=luna#atc`. **Luna decisions** defaults to applied changes. Filter by either callsign or hex code and by outcome. The first callsign on an applied row identifies the changed aircraft. Green diamonds mark all applied decisions across the day, independent of list filters. Open a row, diamond or previous/next control to inspect the pair in Airspace. Times refer to the original closest approach. A release shift can put the revised aircraft outside its flight window at that time.
+- **Simulation** shows the independent baseline and final counts. **Analytics → Benchmark** compares full airborne tracks, reports exposure, allows alternate thresholds, and exports episodes. The default terminal scans and 10,000 ft sensitivity are precomputed. Other variants run locally on request.
+
+### Independent routes and fleet scheduling
+
+1. **Demand.** Use the Phase 1 archive evidence on recorded positions. A local airport contributes its reference point and elevation. A boundary crossing contributes the first or last in-region coordinate. Departure requests use the first airborne UTC, and overflights and arrivals also use entry altitude and available speed. The exit coordinate is a regional demand constraint. The planner does not recover filed intent. It does not copy intermediate fixes, bends, altitude profiles, speed profiles or observed arrival times. When available, distance from the exit to the inferred onward airport influences target altitude. The next segment of the same aircraft limits the available time.
+2. **Routing.** Search a forward-only corridor graph through the local subset of the Oct 29, 2026 FAA NASR graph. Favor published adjacency and penalize distance, turns and lateral deviation. Test central and offset corridors. Display a named airway only when the final altitudes along the link satisfy its numeric envelope. DCT denotes a modeled direct link. Short legs can be direct. Airway links are modeled bidirectionally. Procedure selection, equipment eligibility, direction restrictions, terrain, wake and operational legality are outside this research model.
+3. **Trajectory.** Generate smooth turns, integrate the archived GFS wind field and apply nominal aircraft-group speeds, ceilings and climb/descent bounds. Constrain modeled groundspeed changes to 1.5 kt/s with rounding tolerance and screen track changes with a 35° bank proxy. Airport endpoints approximate liftoff and touchdown. There is no taxi, runway sequencing, fuel calculation or aircraft-specific dispatch feasibility in this mode.
+4. **Optimization.** Reserve all tracks, including future departures, first. Screen continuous piecewise-linear overlaps using the same terminal proxy as Analytics at all airborne altitudes. Use a time and latitude index for candidate checks. Revisit participants in severity order, alternating pair priority. Try altitude targets, speed scales, other corridors and local departure delays up to five minutes. In the first four passes, reject proposals that increase the count of highest-tier, close-or-higher or total episodes involving that aircraft. Prefer reductions in that order, then less time inside thresholds. The fourth pass focuses on close encounters. A final pass tests departure slots in five-second increments and speed changes in one-percent steps. It may add up to two ordinary episodes per under-500-ft episode removed, provided the combined close-or-higher count does not rise. This is a research weighting. Recheck the full fleet after each pass. This is bounded local search and can leave unresolved conflicts.
+5. **Coverage.** Keep same-airport, military, incomplete, stationary, very short and infeasible segments as fixed background. Their airborne legs contribute to both reservation checks and final metrics. Ground-only intervals and pairs sharing an aircraft address are excluded. The simulation cannot account for aircraft missing from the source data. Background-to-background episodes are counted but cannot be changed. Absolute counts and rates can differ because of unequal airborne duration. Compare initial and optimized plans to measure optimizer effects. This comparison cannot establish real-world safety or savings.
+
+### Fleet rebuild and verification
+
+The bundled compressed `public/ztl/fleet.json` works offline. With Node 22 or later, run `node scripts/audit-fleet.js` to reopen all saved paths, check timing, geography and motion bounds, and recompute the two full-day benchmark scopes from the shipped data.
+
+To rebuild, supply the Oct 29 `nasr-graph-2` cache from adsb-replay-lab and the regional `visits.json` produced by `scripts/routes.py`. Only the wind frames are used from the latter. Regenerate the Phase 1 coverage data first if the underlying tracks change. The planner writes a draft under ignored local data. The audit verifies it before replacing the packed file. The last command regenerates the initial comparison without optimizing again.
+
+```sh
+node scripts/leg-evidence.js /path/to/traces
+node --max-old-space-size=6000 scripts/fleet.js /path/to/graph.json.gz /path/to/visits.json
+node scripts/audit-fleet.js --pack
+node --max-old-space-size=6000 scripts/fleet.js /path/to/graph.json.gz /path/to/visits.json --initial
+```
+
+### Display reconstruction in both Atlanta modes
+
+Search results and Traffic use the aircraft ICAO address plus the archive’s estimated leg index. The UTC shown is the first retained segment start. Repeated callsigns can have different airport pairs and times. The all-traffic view contains 11,683 legs and 13,292 original segments. To inspect restricted groups and incomplete coverage, choose **Show all** in the route filter, then **Apply**. Toggle **Show estimated paths and positions** there. This only changes the display.
+
+- The compressed leg evidence file associates outside observations and omitted short pieces with the original airborne block and its adjacent ground windows. Existing in-segment reports keep their original times and segment IDs. The display has 3,188,917 timed regional samples, including 90,091 extra reports. Alternate reports at shared timestamps and reports without altitude in the original marker file remain markers. Aircraft missing from the archive cannot be reconstructed. The original extraction separates airborne blocks across gaps longer than 300 seconds. No guesses are made across different leg IDs.
+- Solid traces preserve each side's paths. Dashes and a dashed aircraft ring indicate an estimate. The selected label also shows EST. A connection needs two airborne endpoints, at most 300 s elapsed, plausible implied speed, altitude change, compatible courses and no polygon exit. An outside report splits the trace into distinct visits. Unsupported gaps stay open. Each simulated portion uses its own clock, position and motion. Additional observations are recorded-side evidence only.
+- A supported local airport with a low climbing or descending track can anchor a short extension, preferably to a directionally compatible runway threshold. The limits are 4 NM and 150 s. **Approach only** does not establish a landing. Only actual surface reports qualify as **ground observed**. A modeled airport endpoint is an approximation. A nearby entry or exit uses a bracketing outside report or a stable motion projection limited to 4 NM and 60 s. Airborne endpoints with insufficient support remain **incomplete** or **cut off by replay** near midnight. Nothing extends past the UTC day. No taxi or ground movement is extrapolated.
+- The altitude graph and segment metrics exclude estimates. Raw landing counts, controller inputs, optimizer traffic, provider context, and both benchmark populations stay separate from all reconstructed spans.
+
+Check N109TJ at 20:58:43 UTC, segments 300 and 301, with a 157 s reporting gap. UAL2210 at 01:32:18 UTC, segments 5350 and 5351, exits and re-enters. DAL2511 at 18:52:04 UTC, segment 2922, stops on approach to KATL.
+
+### Optional Fleet Plan review
+
+**Simulation → Luna review** starts in mock mode. Choose 1–10 cases. Only **Run mock** runs the local test double. Choosing the paid provider and confirming a new batch would send at most one structured request per eligible case through the loopback server and its configured model. No paid request runs on load or during restore. Only numeric simulated states, encounter limits, a Fleet Plan case ID and an enumerated menu are sent. The provider can abstain or select one option. The default mock always proposes the first option. It does not measure model performance.
+
+Each batch starts from the packed deterministic baseline. Cases are ordered by tier and closest simultaneous distance. Fixed-only episodes remain in the totals and never enter the batch. Options cover bounded local release shifts within the original five-minute allowance, and temporary altitude reductions on eligible direct, level cruise segments. The verifier checks the menu, endpoints, clock, same-aircraft windows, profile bounds and all overlapping aircraft on the current simulation, including fixed traffic. Revisions must eliminate the target without creating, extending or worsening other episodes at either floor. Accepted changes trigger fresh full-day scans before publication. The deterministic instruction log stays available. The inspector flags verified changes.
+
+The latest batch per provider is local to this browser and origin. The saved record holds the case ID, choice, state fingerprint and outcome. **Recheck saved batch** validates it again without contacting the model. **Restore deterministic** or reloading removes reviewed changes from the active simulation. Replay’s original server-side controller files are independent. The review counts exclude skipped cases from reviewed. Net episodes measure the change from the deterministic result. One proposal can affect multiple episodes.
+
+| Full day, terminal proxy | Recorded | Initial | Deterministic |
+| --- | ---: | ---: | ---: |
+| All airborne episodes | 9,028 | 14,913 | 8,578 |
+| Under 500 ft slant distance | 18 | 523 | 15 |
+| Both at or above 10,000 ft | 655 | 2,310 | 170 |
+| Under 500 ft in that scope | 0 | 81 | 0 |
+
+The 2,433 fixed-only episodes remain included in all three all-altitude totals. Do not compare these totals with the matched-window benchmark in Atlanta · Replay.
+
+### Full-fleet Luna run
+
+The full run is separate from the browser's small manual batches. At the local server, open **Simulation → Load verified full run**, or use `/?review=luna#analytics`. Loading an existing report makes no model call. **Restore deterministic** or opening `/` returns to the unchanged initial comparison. The original Replay controller has a separate queue and separate storage.
+
+The CLI builds the severity-ordered list from the packed deterministic day. Fixed-only pairs stay in both benchmarks. Numeric, anonymous simulation states are rounded for the model. A ground sample in the context window is marked unavailable. Trial options include a 1–9% tapered slowdown as well as existing release and altitude options. Speed changes preserve the path, entry state, terminal speed and altitude at each vertex. Revised times integrate the same segment distances. The simulator checks acceleration, turn rate, vertical rate, the UTC day and other flights by that aircraft. A preflight check supplies pair exposure and a neighbor risk flag for options that clear the pair. The model can choose only a menu index or abstain. A feasible option does not necessarily resolve the encounter.
+
+All proposals refer to one deterministic snapshot. The verifier independently rechecks them in priority order against all current reservations. Cases involving previously modified participants are superseded. A new, extended or worse proximity episode at either altitude scope causes rejection. Two full continuous scans must agree with the incremental result before any review is published. The output keeps deterministic paths and original Replay decisions intact. Counts of verified changes and net episode changes are separate.
+
+Offline checks from the checkout with Node 22 or later
+
+```sh
+npm test
+node --max-old-space-size=7500 scripts/luna-fleet.js --plan
+node --max-old-space-size=7500 scripts/luna-fleet.js --mock
+node --max-old-space-size=7500 scripts/luna-fleet.js --audit
+```
+
+The audit requires all saved replies. It reconstructs the result and checks the existing verified report. Only `node --max-old-space-size=7500 scripts/luna-fleet.js --execute --cap-usd=10` enables billed calls in this CLI. The command uses standard GPT-6 Luna, at most ten cases per structured response and ten concurrent requests. The first group must succeed before concurrent work starts. Up to 1,536 output tokens are permitted per request. No external tools are enabled.
+
+The private directory `data/fleet-luna-20261113-v1/` contains a dataset and menu fingerprint, a process lock during execution, per-group checkpoints and the compressed verified result. Keep this directory to preserve the budget and prevent resubmission. Completed groups are reused. Ambiguous network interruptions retain the full reservation and block automatic repeats. Explicit rate limits allow bounded backoff. A changed dataset or request format cannot silently restart the same run.
+
+The $10 limit applies to this full-run ledger. It does not control other applications, Replay jobs or separately authorized browser batches. Reservations use UTF-8 request bytes plus 4,096 tokens of framing allowance, and the full output limit. The ledger uses conservative rates of $0.30 per million input and $0.60 per million output, including an allowance for cache writes and service premiums. After a response, reported token usage replaces the reservation. These are spending safeguards, separate from the provider's invoice. Recheck rates before authorizing future work.
+
+
+### Phase 2 rollback
+
+Stop the local server. From the Flight Lab checkout, run `git apply --check /path/to/undo-phase2.patch` using the supplied rollback patch. Only if the check succeeds, run `git apply /path/to/undo-phase2.patch`. This returns edited files to their pre-integration contents, including uncommitted Phase 1 work. It leaves controller history and unrelated files alone. Restart the server. If the check fails, inspect any subsequent edits before applying individual changes. Avoid resetting this checkout.
+
+
+The following replay and controller notes describe **Atlanta · Replay** unless otherwise indicated.
 
 ## Present the replay
 
-Choose **Present** to hide setup and filter controls. Press Escape to leave presentation mode. The header summarizes the full day. Select **Airborne alerts** or **Surface alerts** for the full-day comparison. The left number is the recorded ADS-B count and the right number is the current simulation after controller changes. **Luna plans applied** counts saved proposals that passed the verifier. One maneuver may affect multiple alerts.
+Choose **Present** to hide setup and filter controls. Press Escape to leave presentation mode. The Simulation tab summarizes the full day. Select **Airborne alerts** or **Surface alerts** for the full-day comparison. The left number is the recorded ADS-B count and the right number is the current simulation after controller changes. **Luna plans applied** counts saved proposals that passed the verifier. One maneuver may affect multiple alerts.
 
 When the saved run includes the coordinated altitude change at 12:30:50 UTC, the replay opens paused on SKW3983. Choose **Featured replay** to return to that example and clear filters. Its simulated gap compares vertical spacing at the same encounter time before and after applying the plan. It does not measure a change in the historical flight. In the instructions feed, the selected aircraft's applied plan remains at the top for five simulated minutes. The arrows beside **Luna interventions** jump between saved maneuvers. The green diamonds mark them on the timeline.
 
-Choose **Luna decisions** to inspect applied and rejected plans. **Metrics** in the header compares full-day baselines. **Flight metrics** below the maps compares the selected segment. Playback incorporates verified changes. Fuel estimates and baseline tables are precomputed before those changes.
+Choose **Luna decisions** to inspect applied and rejected plans. **Analytics → Replay metrics** compares full-day baselines. **Flight metrics** in the inspector compares the selected segment. Playback incorporates verified changes. Fuel estimates and baseline tables are precomputed before those changes.
+
+## Visible traffic
+
+The filter in **Airspace** and **Traffic** controls both maps, map search, airport movements and the roster. **Complete routes** requires evidence at both ends of the regional segment on both tracks. **Show all → Apply** restores all 13,292 segments. The default also hides same-airport returns and military-flagged aircraft. **Default → Apply** restores this selection. The dialog previews the full-day count. A conflict or instruction opened explicitly can temporarily show filtered aircraft until selection changes. Controller inputs, saved plans, conflicts and analytics keep their existing populations.
+
+- Boundary evidence requires an adjacent usable airborne archive report outside ZTL within 100 seconds and within the extractor's jump tolerance. Both endpoints at that crossing must be within 3 NM of the boundary. No crossing time or position is invented.
+- Airport endpoints must be within 4 NM of the matched field. Both sides need ground reports or a low-altitude estimate within 1,600 ft of field elevation with at least 125 ft of recorded climb or descent in 100 seconds. Labels describe the in-region portion. Estimates can still be wrong.
+- The default excludes stationary tracks, airborne gaps over 100 seconds, jumps above the extractor limit and abrupt high-speed reversals. These are conservative display heuristics. Use the other scopes to examine excluded tracks.
+- Aircraft groups prioritize the archive military flag, same-airport matches and known cargo callsign prefixes, then use type codes. They cannot establish ownership, passenger service, training intent or actual flight rules.
+- Solid gold shows the flown path and dashes show the remainder. Circles mark segment ends. The aircraft symbol uses a short centered motion estimate in flight. Telemetry retains the recorded or simulated track. Positions fade near segment endpoints without extending coverage. Turn on **points** to inspect the original reports.
+
+Rebuild the supplementary boundary and military evidence after changing regional data with `node scripts/coverage.js /path/to/traces` using the same extracted daily traces as the route builder. Include `public/ztl/coverage.json`, `coverage.js` and `route-filter.js` in static copies.
 
 ## Explore
 
-- Play or scrub through 13 November 2026 UTC. The maps share time, zoom, and pan. Click a plane, search by callsign or hexadecimal address, or choose a message. Airborne icons use the panel color and surface icons are amber. The selected aircraft turns gold. The full colored line shows its segment. Gold squares identify inferred fixes on the right. Zoom to reveal their labels. The path text scrolls horizontally.
+- Play or scrub through 13 November 2026 UTC. The maps share time, zoom, and pan. Click a plane, search by callsign or hexadecimal address, or choose a message. Airborne icons use the panel color and surface icons are lavender. The selected aircraft turns gold. The full colored line shows its segment. Gold squares identify inferred fixes on the right. Zoom to reveal their labels. Open **Inferred route** to review the path.
 - Choose KATL or another airport and press **Next movement**. The list ranks airports by recorded transitions. Zero means no usable surface transition for that field. Choose a speed beside Play. Wheel to zoom and drag to pan.
 - Filter the simulated instructions by controller type, facility and callsign or address. Use **Full day** for later messages and **Show earlier instructions** to page back. Times are UTC. Click an instruction to seek. Select **Fit ZTL** to reset the viewport.
-- The default metrics span the full day. Selection replaces them with paired telemetry and estimated segment fuel. The metrics dialog compares the selected segment or the day. Track is ground direction, not airframe heading. If the simulation and recording finish at different times, the earlier one disappears. No aircraft is held at its last point.
+- Analytics shows full-day metrics. The flight inspector shows paired telemetry and estimated segment fuel. Flight metrics compares the selected segment. Track is ground direction, not airframe heading. If the simulation and recording finish at different times, the earlier one disappears. No aircraft is held at its last point.
 
 ## Historical reconstruction and benchmarking
 
@@ -30,7 +176,7 @@ Choose **Luna decisions** to inspect applied and rejected plans. **Metrics** in 
 
 Intervals are computed over consecutive same-phase observations within retained visits. They describe archive coverage, not transmission frequency. The previous sample series remains available for sensitivity checks and keeps controller plans and fuel estimates reproducible. To rebuild the supplementary files after generating paths, run `node scripts/density.js /path/to/traces` with the directory of extracted per-address archive files. Keep reports0–26, cadence.json, paths0–26, region.json and hybrid.json together.
 
-### Benchmark → Matched tracks
+### Analytics → Benchmark
 
 Only segments with identical entry UTC, location, altitude, speed and track in both arms qualify. We exclude stationary tracks and use the intersection of coverage, capped at the simulated end after the local solver. A later delay cannot lengthen historical observation time. The metric includes separate airborne exposure per arm, since takeoff, landing and altitude changes can move an aircraft into or out of eligibility. Both arms require two airborne endpoints for each evaluated leg. The recorded arm reflects all prior operational decisions, weather and pilot behavior. Controller intent, prevented encounters and actual legal separation status cannot be inferred from tracks alone.
 
@@ -40,7 +186,7 @@ The model uses [FAA radar minima](https://www.faa.gov/air_traffic/publications/a
 
 Severity uses mutually exclusive research tiers. Proximity means simultaneous penetration of both modeled limits. Close means below 1 NM and 500 ft simultaneously. The highest tier flags a 3D range below 500 ft. The [FAA near-midair reporting definition](https://www.faa.gov/air_traffic/publications/atpubs/aim_html/chap7_section_7.html) includes collision hazard and crew reporting. A geometry flag alone cannot confirm such an incident.
 
-### Benchmark → Human vs Luna
+### Analytics → Human vs Luna
 
 This separate local exercise includes saved airborne cases where Luna proposed single or coordinated profile changes. Rebuild the world after the local solver and replay only earlier accepted decisions. The participant and the saved model proposal start from that identical world. Both use the same trajectory builder and independent checker. Rejected changes leave the path untouched. Target-pair performance uses the original 5 NM horizontal screen, continuous geometry and the interval from six minutes before onset to ten minutes after the encounter, limited to coverage. Decisions stay hidden in the trial until submission and first responses persist in this browser. The two participants have different briefing interfaces. Participants may have seen saved plans elsewhere in the app. The selected trials do not measure historical controllers’ performance. No paid requests or changes to the live replay occur.
 
@@ -103,7 +249,7 @@ For each pair the solver tests changes on either aircraft. Airborne trials use v
 
 ### Using the controller panel
 
-Open **Run details** or the running status in the controller feed and expand **Prepare remaining decisions**. Choose the whole UTC day or a selection starting at the current time, respecting the sidebar filters. **Start paid escalations** processes the selection, with one OpenAI Responses API call for each remaining edge case. There is no app-imposed request count limit. Loading and playing a replay never starts a paid job. A previously started job continues during playback and when the browser closes. Keep the Node server and Mac running. Use **Stop after request** to stop after the current case. The worker stops on the first provider error, including insufficient credit, authentication, timeout or throttling. The open dashboard displays errors and progress. No email or external alert is sent.
+Open **Run details** or the running status in the ATC Instructions tab and expand **Prepare remaining decisions**. Choose the whole UTC day or a selection starting at the current time, respecting the ATC filters. **Start paid escalations** processes the selection, with one OpenAI Responses API call for each remaining edge case. There is no app-imposed request count limit. Loading and playing a replay never starts a paid job. A previously started job continues during playback and when the browser closes. Keep the Node server and Mac running. Use **Stop after request** to stop after the current case. The worker stops on the first provider error, including insufficient credit, authentication, timeout or throttling. The open dashboard displays errors and progress. No email or external alert is sent.
 
 The server reads `OPENAI_API_KEY` from the environment or `api-keys.env` and defaults to `gpt-6-luna`. A server environment variable `OPENAI_MODEL` can select another compatible model. The national view uses its separate earlier review workflow. All ZTL tabs share completed results under `data/ztl-20261113-luna-rag-v3/`, outside the public directory. After an interruption, start the remaining selection again. The server skips saved results. Requests interrupted before saving can still incur a charge.
 

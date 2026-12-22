@@ -45,7 +45,7 @@ function terminal(f,airports,y,x){
   if(a?.app&&Math.hypot((a.p[0]-y)*DEG,(a.p[1]-x)*DEG*Math.cos(y*Math.PI/180))<=40)return a.app
  }
 }
-function record(events,latest,e){
+export function record(events,latest,e){
  const k=e.ids.join('/'),prev=latest.get(k)
  if(!prev||e.start-prev.end>90){
   events.push(e);latest.set(k,e);return
@@ -58,7 +58,7 @@ function record(events,latest,e){
   for(const key of ['t','horizontal','verticalFt','slant','context','h','v','gap','site'])prev[key]=e[key]
  }
 }
-function compare(a,b,from,to,airports,scenario,emit){
+export function compare(a,b,from,to,airports,scenario,emit){
  const y1=a.y+a.dy*(from-a.t),y2=b.y+b.dy*(from-b.t)
  const x1=a.x+a.dx*(from-a.t),x2=b.x+b.dx*(from-b.t)
  const z1=a.z+a.dz*(from-a.t),z2=b.z+b.dz*(from-b.t)
@@ -102,14 +102,14 @@ export function cohort(flights){
  }
  return matched
 }
-function piece(f,p,q,t,end){
+export function piece(f,p,q,t,end){
  const gap=q[0]-p[0],dy=(q[1]-p[1])/gap,dx=(q[2]-p[2])/gap,dz=(q[3]-p[3])/gap
  const y=p[1]+dy*(t-p[0]),x=p[2]+dx*(t-p[0]),z=p[3]+dz*(t-p[0])
  const h=end-t
  return {f,t,end,y,x,z,dy,dx,dz,gap,south:Math.min(y,y+dy*h),north:Math.max(y,y+dy*h),
  west:Math.min(x,x+dx*h),east:Math.max(x,x+dx*h),top:Math.max(z,z+dz*h),bottom:Math.min(z,z+dz*h)}
 }
-function scanBin(legs,airports,scenario,emit){
+function scanBin(legs,airports,scenario,emit,focus){
  legs.sort((a,b)=>a.south-b.south)
  const high=legs.some(a=>a.top>=60000),latPad=high?.17:.085,lonPad=high?.22:.11
  // Pad for Atlanta Center's latitude range (31–38 degrees).
@@ -118,13 +118,14 @@ function scanBin(legs,airports,scenario,emit){
   for(let j=i+1;j<legs.length;j++){
    const b=legs[j]
    if(b.south>a.north+latPad)break
+   if(focus!=null&&a.f.id!==focus&&b.f.id!==focus)continue
    if(a.east+lonPad<b.west||b.east+lonPad<a.west||a.top+2000<=b.bottom||b.top+2000<=a.bottom||a.f.hex===b.f.hex)continue
    const from=Math.max(a.t,b.t),to=Math.min(a.end,b.end)
    if(from<to)compare(a,b,from,to,airports,scenario,emit)
   }
  }
 }
-export async function evaluate(entries,key,airports,{scenario='terminal',floor=0,progress,stop}={}){
+export async function evaluate(entries,key,airports,{scenario='terminal',floor=0,progress,stop,focus}={}){
  const tracks=entries.map(f=>({f,path:f[key],i:1})).sort((a,b)=>a.f.start-b.f.start)
  const events=[],latest=new Map(),active=new Set()
  let seconds=0,next=0,last=performance.now()
@@ -155,7 +156,7 @@ export async function evaluate(entries,key,airports,{scenario='terminal',floor=0
    }
   }
   const hits=[]
-  scanBin(legs,airports,scenario,e=>hits.push(e))
+  scanBin(legs,airports,scenario,e=>hits.push(e),focus)
   hits.sort((a,b)=>a.start-b.start)
   for(const e of hits)record(events,latest,e)
  }

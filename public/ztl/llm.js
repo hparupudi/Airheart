@@ -8,7 +8,7 @@ async function post(endpoint,body){
  if(!response.ok)throw Error(data.error||'Request failed')
  return data
 }
-export async function setup({play,world,compiled,rows,now,pause,refresh,go,remember}){
+export async function setup({connected,play,world,compiled,rows,now,pause,refresh,go,remember}){
  const {flights,log}=world,{cases,report}=compiled
  const dialog=$('agents'),history=[]
  $('summary').textContent='Day before and after local resolution · '+['air','surface','runway'].map(k=>k+' '+report.initial[k]+' → '+report.remaining[k]).join(' · ')
@@ -25,7 +25,7 @@ export async function setup({play,world,compiled,rows,now,pause,refresh,go,remem
   if(state.running)$('prepare').open=true
   btn.title='Controller status, stop, and saved decisions'
   banner.hidden=!(state.running||state.error||failed)
-  banner.textContent=failed||(state.error?state.error+' · Stopped. Completed decisions are saved.':state.running?
+  banner.textContent=failed?'Controller disconnected · Retrying…':(state.error?state.error+' · Stopped. Completed decisions are saved.':state.running?
    state.model+' · '+history.length+' saved · '+(Number.isFinite(bound)?'Ready to '+clock(Math.floor(bound))+' UTC · ':'')+(stopping?'Stopping…':'View or stop'):'')
   banner.classList.toggle('error',!!failed||!!state.error)
  }
@@ -110,7 +110,7 @@ export async function setup({play,world,compiled,rows,now,pause,refresh,go,remem
    if(!next.running)stopping=false
   }catch(e){failed=e.message}
   finally{
-   loading=false;status()
+   loading=false;connected(!failed);status()
    if(dialog.open)show()
    timer=setTimeout(poll,failed?4000:state.running?1200:5000)
   }

@@ -31,7 +31,7 @@ export async function measure(flights,log,key,pause=()=>new Promise(resolve=>set
  counts.total=counts.air+counts.surface
  const rates={}
  for(const k of ['air','surface'])rates[k]=seconds[k]?counts[k]*360000/seconds[k]:null
- return {counts,seconds,rates,longHold}
+ return {counts,seconds,rates,longHold,events:result.value}
 }
 
 export function difference(real,sim){

@@ -12,7 +12,7 @@ function project(lat,lon){
 }
 const shape=new Path2D('M0 -10 Q1.45 -9.6 1.4 -6 L1.45 -2.5 8 2.1 8 3.7 1.3 1.5 1 6 3.3 8 3.3 9 0 8.35 -3.3 9 -3.3 8 -1 6 -1.3 1.5 -8 3.7 -8 2.1 -1.45 -2.5 -1.4 -6 Q-1.45 -9.6 0 -10')
 export function setupMap(data,state,select){
-  const canvas=$('traffic'),base=$('base'),ctx=canvas.getContext('2d'),bg=base.getContext('2d')
+  const canvas=$('nationalTraffic'),base=$('base'),ctx=canvas.getContext('2d'),bg=base.getContext('2d')
   let W,H,s,stacked,x=0,y=0,z=1,marks=[],drag,hover,raf
   const layers={Cities:true,'Conflict labels':true,'Flight trails':true,Restrictions:true,'ARTCC boundaries':false,Airways:false,Waypoints:false,Winds:false}
   const geo={}
@@ -38,6 +38,7 @@ export function setupMap(data,state,select){
   const points=Object.entries(data.nav.fixes).flatMap(([name,list])=>list.map(p=>[...project(...p),name]))
   const xy=(lat,lon)=>{const [u,v]=project(lat,lon);return [W/2+x+u*s,H/2+y+v*s]}
   function resize(){
+    if(!canvas.clientWidth)return
     stacked=state.split&&canvas.clientWidth<760
     W=canvas.clientWidth/(state.split&&!stacked?2:1)
     H=canvas.clientHeight/(stacked?2:1)
@@ -48,23 +49,24 @@ export function setupMap(data,state,select){
     render()
   }
   function render(){
+    if(!canvas.clientWidth)return
     s=Math.min(W/2830,H/1690)*z
     bg.clearRect(0,0,canvas.clientWidth,canvas.clientHeight);bg.save();bg.beginPath();bg.rect(0,0,W,H);bg.clip()
-    bg.fillStyle='#091627';bg.fillRect(0,0,W,H)
+    bg.fillStyle='#10161d';bg.fillRect(0,0,W,H)
     bg.save();bg.translate(W/2+x,H/2+y);bg.scale(s,s)
     function fill(k,color){bg.fillStyle=color;bg.fill(geo[k],'nonzero')}
     function stroke(k,color,w){bg.lineWidth=w/s;bg.strokeStyle=color;bg.stroke(geo[k])}
-    fill('land','#111f30');stroke('land','#294056',.8)
-    fill('us','#1a3146');stroke('us','#49657a',1)
+    fill('land','#182129');stroke('land','#294056',.8)
+    fill('us','#202e3a');stroke('us','#49657a',1)
     stroke('borders','#405c72',.8)
-    fill('lakes','#091627');stroke('lakes','#30495e',.8)
+    fill('lakes','#10161d');stroke('lakes','#30495e',.8)
     if(layers.Airways)stroke('airways','#538bb679',.65)
     if(layers['ARTCC boundaries']){bg.setLineDash([4/s,4/s]);stroke('centers','#91b4ff',1);bg.setLineDash([])}
     bg.restore()
     bg.fillStyle='#80b0dc21'
     for(let i=(x+W/2)%23;i<W;i+=23)for(let j=(y+H/2)%23;j<H;j+=23)bg.fillRect(i,j,1,1)
     if(layers.Waypoints){
-      bg.fillStyle='#85b9e89c';bg.font='10px Mono'
+      bg.fillStyle='#85b9e89c';bg.font='10px "IBM Plex Mono"'
       for(const [u,v,name] of points){
         let a=u*s+W/2+x,b=v*s+H/2+y
         if(a<0||b<0||a>W||b>H)continue
@@ -74,14 +76,14 @@ export function setupMap(data,state,select){
     }
     if(layers.Cities){
       bg.textAlign='center'
-      bg.font='500 '+(z>1.5?12:W>850?11:10)+'px Inter'
+      bg.font='500 '+(z>1.5?12:W>850?11:10)+'px "IBM Plex Sans"'
       for(const [name,lat,lon] of cities.slice(0,z>1.35?cities.length:W>700?26:14)){
         const [a,b]=xy(lat,lon)
         bg.fillStyle='#7793ac';bg.beginPath();bg.arc(a,b,1.9,0,7);bg.fill()
         bg.fillStyle='#a0b4c9';bg.strokeStyle='#12263eee';bg.lineWidth=3;bg.strokeText(name,a,b+14);bg.fillText(name,a,b+14)
       }
-      bg.font='500 12px Inter';bg.fillStyle='#7897b384'
-      for(const [title,lat,lon] of [['C A N A D A',51.2,-100],['M E X I C O',26.4,-104],['G U L F   O F   M E X I C O',25.9,-89.7]])bg.fillText(title,...xy(lat,lon))
+      bg.font='500 12px "IBM Plex Sans"';bg.fillStyle='#7897b384'
+      for(const [title,lat,lon] of [['Canada',51.2,-100],['Mexico',26.4,-104],['Gulf of Mexico',25.9,-89.7]])bg.fillText(title,...xy(lat,lon))
     }
     if(layers.Restrictions)for(const zone of state.env.zones){
       bg.strokeStyle='#ff81989c';bg.fillStyle='#ef567326';bg.lineWidth=1.2;bg.setLineDash([3,2]);bg.beginPath()
@@ -108,8 +110,18 @@ export function setupMap(data,state,select){
     }
     draw()
   }
+  function flightLabel(a,b,text,color){
+    let x=a+12,y=b-32
+    if(x+text.length*7+12>W)x=a-text.length*7-20
+    if(y<4)y=b+22
+    if(layers.Cities&&cities.some(([,lat,lon])=>{
+      const [u,v]=xy(lat,lon)
+      return Math.abs(u-x-24)<55&&Math.abs(v+10-y-10)<16
+    }))y=y<b?b+22:b-32
+    label(x,y,text,color)
+  }
   function label(a,b,text,color){
-    ctx.font='500 11px Mono';ctx.textAlign='left'
+    ctx.font='500 11px "IBM Plex Mono"';ctx.textAlign='left'
     const w=ctx.measureText(text).width+12
     ctx.fillStyle='#0b1829ed';ctx.strokeStyle=color+'96';ctx.lineWidth=.9
     ctx.beginPath();ctx.roundRect(a,b,w,20,4);ctx.fill();ctx.stroke()
@@ -157,10 +169,11 @@ export function setupMap(data,state,select){
     return copy
   }
   function draw(seconds=0){
+    if(!canvas.clientWidth)return
     ctx.clearRect(0,0,canvas.clientWidth,canvas.clientHeight)
     ctx.save();ctx.beginPath();ctx.rect(0,0,W,H);ctx.clip()
     const sel=state.selected,alerts=new Set(state.pairs.flatMap(p=>[p.a,p.b]))
-    const cyan='#42e6f4',amber='#ffae4d'
+    const simColor='#72b69a',amber='#dbb16a'
     if(sel){
       const pts=sel.path.map(p=>xy(p[1],p[2]))
       const pose=visualPose(sel,seconds),cur=xy(pose.lat,pose.lon)
@@ -168,15 +181,15 @@ export function setupMap(data,state,select){
         const trace=(past?pastRoute(sel):projected(sel)).map(p=>xy(p.lat,p.lon))
         const line=past?[...trace,cur]:[cur,...trace]
         ctx.beginPath();line.forEach(p=>ctx.lineTo(...p))
-        ctx.setLineDash(past?[5,4]:[]);ctx.strokeStyle=past?'#53d8edaa':cyan;ctx.lineWidth=past?1.8:2.1
-        ctx.shadowBlur=6;ctx.shadowColor='#38ccea82';ctx.stroke();ctx.shadowBlur=0;ctx.setLineDash([])
+        ctx.setLineDash(past?[5,4]:[]);ctx.strokeStyle=past?'#72b69aaa':simColor;ctx.lineWidth=past?1.8:2.1
+        ctx.stroke();ctx.setLineDash([])
       }
       let last=-100
       pts.forEach(([a,b],i)=>{
         const end=!i||i===pts.length-1
         if(!end&&Math.abs(a-last)<14&&z<2)return
-        last=a;ctx.lineWidth=1.6;ctx.strokeStyle=cyan;ctx.fillStyle='#102438';ctx.beginPath();ctx.arc(a,b,end?4.5:2.5,0,7);ctx.fill();ctx.stroke()
-        if(!end&&z>3)label(a-18,b+8,sel.path[i][0],cyan)
+        last=a;ctx.lineWidth=1.6;ctx.strokeStyle=simColor;ctx.fillStyle='#102438';ctx.beginPath();ctx.arc(a,b,end?4.5:2.5,0,7);ctx.fill();ctx.stroke()
+        if(!end&&z>3)label(a-18,b+8,sel.path[i][0],simColor)
       })
     }
     marks=[]
@@ -186,7 +199,7 @@ export function setupMap(data,state,select){
       if(state.split&&(f.arrived||f.stationary))continue
       const pose=visualPose(f,seconds),[a,b]=xy(pose.lat,pose.lon)
       if(a< -16||a>W+16||b< -16||b>H+16)continue
-      const chosen=f===sel,alert=alerts.has(f),color=chosen?cyan:f.arrived?'#8593a5':alert?amber:'#a5cbf5'
+      const chosen=f===sel,alert=alerts.has(f),color=chosen?simColor:f.arrived?'#8593a5':alert?amber:'#b7c9ce'
       const scale=(chosen?1.23:alert?.99:Math.min(1.1,(state.flights.length>700?.44:.73)+Math.log2(z)*.16))*(W<700?.82:1)
       const ahead=move(pose,pose.track,1),[u,v]=xy(ahead.lat,ahead.lon)
       ctx.save();ctx.translate(a,b);ctx.rotate(Math.atan2(u-a,b-v))
@@ -194,8 +207,7 @@ export function setupMap(data,state,select){
         ctx.beginPath();ctx.arc(0,0,chosen?17:13,0,7);ctx.fillStyle=color+'1f';ctx.fill();ctx.strokeStyle=color+(chosen?'c9':'77');ctx.lineWidth=1;ctx.stroke()
       }
       if((state.flights.length<700||z>2)&&layers['Flight trails']&&!f.arrived&&(W>=700||z>1.5)){
-        const g=ctx.createLinearGradient(0,4,0,29);g.addColorStop(0,color+'77');g.addColorStop(1,color+'00')
-        ctx.fillStyle=g;ctx.fillRect(-.7,4,1.4,25)
+        ctx.fillStyle=color+'4d';ctx.fillRect(-.7,4,1.4,25)
       }
       ctx.scale(scale,scale);ctx.fillStyle=color;ctx.strokeStyle='#0a1a2b';ctx.lineWidth=1.7;ctx.stroke(shape);ctx.fill(shape);ctx.restore()
       marks.push({a,b,f})
@@ -203,12 +215,12 @@ export function setupMap(data,state,select){
     if(sel?.path.length){
       for(const p of [sel.path[0],sel.path.at(-1)]){
         const [a,b]=xy(p[1],p[2])
-        label(a-18,b+9,p[0],cyan)
+        label(a-18,b+9,p[0],simColor)
       }
     }
     for(const {a,b,f} of marks)if(sel===f||(state.pairs.length<15||z>3)&&(W>700||z>1.5)&&layers['Conflict labels']&&state.pairs.some(p=>p.a===f)&&!state.pairs.some(p=>p.a===f&&p.b===sel)){
-      const color=f===sel?cyan:amber
-      label(a+12,b-32,f.call,color)
+      const color=f===sel?simColor:amber
+      flightLabel(a,b,f.call,color)
     }
     ctx.restore()
     if(state.split)drawRecorded(sel,seconds)
@@ -216,7 +228,7 @@ export function setupMap(data,state,select){
   function drawRecorded(sel,seconds){
     const time=state.t+seconds
     const observation=f=>seconds?recorded(data.observed[f.id],time):state.byId.get(f.id).obs
-    const dx=stacked?0:W,dy=stacked?H:0,green='#56e7b4'
+    const dx=stacked?0:W,dy=stacked?H:0,recordColor='#82b5d8'
     ctx.save();ctx.translate(dx,dy);ctx.beginPath();ctx.rect(0,0,W,H);ctx.clip()
     if(sel){
       const points=data.observed[sel.id].points
@@ -230,12 +242,12 @@ export function setupMap(data,state,select){
           ctx.moveTo(...(from?xy(curr.lat,curr.lon):xy(a[1],a[2])))
           ctx.lineTo(...(at?xy(curr.lat,curr.lon):xy(b[1],b[2])))
         }
-        ctx.lineWidth=2;ctx.setLineDash(past?[5,4]:[]);ctx.strokeStyle=past?'#56e7b4b5':green
-        ctx.shadowBlur=6;ctx.shadowColor='#38ccea82';ctx.stroke();ctx.shadowBlur=0;ctx.setLineDash([])
+        ctx.lineWidth=2;ctx.setLineDash(past?[5,4]:[]);ctx.strokeStyle=past?'#82b5d8b5':recordColor
+        ctx.stroke();ctx.setLineDash([])
       }
       for(const [p,name] of [[points[0],sel.origin],[points.at(-1),sel.dest]]){
         const [a,b]=xy(p[1],p[2])
-        ctx.beginPath();ctx.arc(a,b,4,0,7);ctx.strokeStyle=green;ctx.stroke();label(a-18,b+9,name,green)
+        ctx.beginPath();ctx.arc(a,b,4,0,7);ctx.strokeStyle=recordColor;ctx.stroke();label(a-18,b+9,name,recordColor)
       }
     }
     const list=sel?[...state.flights.filter(f=>f!==sel),sel]:state.flights
@@ -246,11 +258,11 @@ export function setupMap(data,state,select){
       if(a< -15||a>W+15||b< -15||b>H+15)continue
       const chosen=f===sel,next=move(obs,obs.track,1),[u,v]=xy(next.lat,next.lon)
       ctx.save();ctx.translate(a,b);ctx.rotate(Math.atan2(u-a,b-v))
-      if(chosen){ctx.beginPath();ctx.arc(0,0,16,0,7);ctx.fillStyle='#56e7b432';ctx.fill();ctx.strokeStyle=green;ctx.stroke()}
+      if(chosen){ctx.beginPath();ctx.arc(0,0,16,0,7);ctx.fillStyle='#82b5d832';ctx.fill();ctx.strokeStyle=recordColor;ctx.stroke()}
       const size=chosen?1.15:Math.min(1.1,.73+Math.log2(z)*.16)*(W<700?.82:1)
-      ctx.scale(size,size);ctx.fillStyle=chosen?green:'#a5cbf5';ctx.strokeStyle='#0a1a2b';ctx.lineWidth=1.7;ctx.stroke(shape);ctx.fill(shape);ctx.restore()
+      ctx.scale(size,size);ctx.fillStyle=chosen?recordColor:'#a5cbf5';ctx.strokeStyle='#0a1a2b';ctx.lineWidth=1.7;ctx.stroke(shape);ctx.fill(shape);ctx.restore()
       marks.push({a:a+dx,b:b+dy,f,obs})
-      if(chosen)label(a+12,b-32,f.call,green)
+      if(chosen)flightLabel(a,b,f.call,recordColor)
     }
     ctx.restore()
   }
@@ -269,6 +281,16 @@ export function setupMap(data,state,select){
   }
   const hit=e=>marks.filter(m=>Math.hypot(m.a-e.offsetX,m.b-e.offsetY)<13)
     .sort((a,b)=>Math.hypot(a.a-e.offsetX,a.b-e.offsetY)-Math.hypot(b.a-e.offsetX,b.b-e.offsetY))[0]
+  canvas.onkeydown=e=>{
+    if(e.key==='+'||e.key==='=')zoom(1.5)
+    else if(e.key==='-')zoom(1/1.5)
+    else if(e.key.startsWith('Arrow')){
+      x+=((e.key==='ArrowLeft')-(e.key==='ArrowRight'))*50
+      y+=((e.key==='ArrowUp')-(e.key==='ArrowDown'))*50
+      queue()
+    }else return
+    e.preventDefault()
+  }
   canvas.onpointerdown=e=>{drag=[e.clientX,e.clientY,x,y];canvas.setPointerCapture(e.pointerId);$('tip').hidden=true}
   canvas.onpointermove=e=>{
     if(drag){x=drag[2]+e.clientX-drag[0];y=drag[3]+e.clientY-drag[1];canvas.style.cursor='grabbing';queue();return}

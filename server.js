@@ -1,3 +1,6 @@
+import {gunzipSync} from 'node:zlib'
+import {createHash} from 'node:crypto'
+import {fleetProposal} from './fleet-provider.js'
 import {source,search} from './retrieval.js'
 import {model} from './controllers.js'
 import {Worker} from 'node:worker_threads'
@@ -86,6 +89,22 @@ const server=http.createServer(async(req,res)=>{
       if(route==='/api/manuals'){
         const ids=Array.isArray(args.ids)?args.ids.slice(0,12):search(String(args.query||'')).map(p=>p.id)
         return json({passages:ids.map(source).filter(Boolean)})
+      }
+      if(route==='/api/fleet/verified'){
+        const file=new URL('./data/fleet-luna-20261113-v1/verified.json.gz',import.meta.url)
+        if(!fs.existsSync(file))return json({available:false})
+        const data=fs.readFileSync(file)
+        const saved=JSON.parse(gunzipSync(data))
+        const fingerprint=createHash('sha256').update(fs.readFileSync(root+'ztl/fleet.json')).digest('hex')
+        if(saved.provider!=='luna'||saved.sourceHash!==fingerprint)return json({available:false})
+        res.writeHead(200,{'Content-Type':'application/json','Content-Encoding':'gzip'})
+        return res.end(data)
+      }
+      if(route==='/api/fleet/proposal'){
+        if(args.confirm!==true)return json({error:'Paid review requires confirmation.'},403)
+        const key=credentials().ai
+        if(!key)return json({error:'No local model key configured.'},400)
+        return json(await fleetProposal(key,args.packet))
       }
       if(route==='/api/controller/context'){
         const packet=requestBody(args.id)

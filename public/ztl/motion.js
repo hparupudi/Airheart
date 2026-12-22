@@ -91,3 +91,15 @@ export function displayPath(rows,keepPositions=false){
  displayPaths.set(rows,out)
  return out
 }
+
+// Orient the map symbol along its displayed motion. Reported track can be
+// missing (encoded as zero) or point along the previous leg during a turn.
+// Use a centered window so a seek and normal playback draw the same pose.
+export function mapBearing(rows,r,sample){
+ if(r[3]==null||r[4]<5)return r[5]
+ const a=sample(rows,Math.max(rows[0][0],r[0]-2))
+ const b=sample(rows,Math.min(rows.at(-1)[0],r[0]+2))
+ if(a[3]==null||b[3]==null||within(a,b,10))return r[5]
+ const east=(b[2]-a[2])*Math.cos(r[1]*Math.PI/180)
+ return (Math.atan2(east,b[1]-a[1])*180/Math.PI+360)%360
+}

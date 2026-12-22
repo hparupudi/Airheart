@@ -5,12 +5,13 @@ import {step,distance,point,course,actionText,scan,incursions,evaluate,move} fro
 import {createScenario} from './scenario.js'
 import {setupMap} from './map.js'
 
-const $=id=>document.getElementById(id)
+import {workspace,trafficTable,$,put} from './workspace.js'
+const ui=workspace(true)
 const playback=playbackControl('national')
 playback.bind($('rate'))
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const icon=name=>'<svg class="icon" aria-hidden="true"><use href="/icons.svg#'+name+'"/></svg>'
-document.querySelectorAll('[data-i]').forEach(el=>el.outerHTML=icon(el.dataset.i))
+
 const utc=t=>new Date(t*1000).toISOString().slice(11,19)
 const duration=s=>utc(Math.max(0,Math.round(s)))
 const fmt=v=>Math.round(v).toLocaleString('en-US')
@@ -25,6 +26,37 @@ const api=async(name,args={})=>{
 const data={},state={split:true}
 let live,view,running=false,dialogMode,opened,agentKey='',status={},toastTimer,pollTimer,reviewing=false
 const dialog=$('dialog'),content=$('content')
+const roster=trafficTable({getFlights:()=>state.flights,selected:()=>state.selected,choose,getState:f=>
+ [f.arrived?'Arrived':f.stationary?'Incomplete':'Airborne',fmt(f.alt),fmt(f.gs),degree(f.track)]})
+let latestForecast
+function conflicts(){
+ if(latestForecast===state.pairs){
+  state.pairs.forEach((p,i)=>put($('pairs').rows[i].cells[3],duration(p.seconds-state.t+state.scanned)))
+  return
+ }
+ latestForecast=state.pairs
+ const body=$('pairs')
+ body.innerHTML=state.pairs.map(p=>'<tr><td><button>'+esc(p.a.call)+' / '+esc(p.b.call)+'</button></td><td>'+esc(p.center.id)+'</td><td>'+esc(p.center.region)+'</td><td>'+duration(p.seconds-state.t+state.scanned)+'</td><td>'+p.nm.toFixed(2)+'</td><td>'+fmt(p.vertical)+'</td></tr>').join('')||'<tr><td colspan="6" class="empty">No conflicts predicted in the next eight minutes. Advance the simulation to check later traffic.</td></tr>'
+ body.onclick=e=>{
+  const p=state.pairs[e.target.closest('tr')?.sectionRowIndex]
+  if(!p)return
+  play(false)
+  for(const id of ['filter','center','region'])$(id).value=''
+  choose(p.a);opened=p.key;ui.go('atc')
+ }
+ const report=state.outcomes.report(state.t,state.flights)
+ $('pastPairs').innerHTML='<h2>Pair history</h2>'+ (report.rows.map(r=>'<p>'+esc(r.calls.join(' / '))+' · '+esc(r.status)+'</p>').join('')||'<p>No encounters recorded in this run.</p>')
+}
+function refreshPage(){
+ if(!ui.page)return
+ if(ui.page==='traffic')roster()
+ if(ui.page==='conflicts')conflicts()
+ if(ui.page==='simulation'){
+  put($('scenarioName'),live?'FlightAware snapshot':'November 13, 2026 replay')
+  put($('activity'),state.pairs.length+' predicted conflicts · '+state.log.length+' instructions applied')
+ }
+ if(ui.page==='analytics'&&(!running||!$('analysis').children.length))metrics()
+}
 function toast(message){
   clearTimeout(toastTimer);$('toast').textContent=message;$('toast').hidden=false
   toastTimer=setTimeout(()=>$('toast').hidden=true,4000)
@@ -38,11 +70,16 @@ dialog.onclick=e=>{if(e.target===dialog)dialog.close()}
 dialog.onclose=()=>{dialogMode='';content.replaceChildren()}
 function choose(f){
   state.selected=f
+  if(ui.page==='traffic')roster()
   card();view?.draw()
 }
 function card(){
   const f=state.selected,el=$('plane')
-  comparisonCard(f)
+  put($('focusCall'),f?'Selected  '+f.call:'')
+  if(!['airspace','atc','traffic'].includes(ui.page))return
+  if(ui.page==='airspace')comparisonCard(f)
+  $('noPlane').hidden=!!f
+  if(!f)$('flightContext').replaceChildren()
   el.hidden=!f
   if(!f)return
   if(el.dataset.id===f.id&&el.querySelector('.values')){
@@ -54,6 +91,8 @@ function card(){
     return
   }
   el.dataset.id=f.id
+  $('flightContext').innerHTML='<h3>Modeled route</h3><p>'+esc(f.path.map(p=>p[0]).join(' › ')||'No published fixes')+'</p><button id="onMap">Center on map</button>'
+  $('onMap').onclick=()=>{ui.go('airspace');view.focus(f,5)}
   el.innerHTML='<div class="row">'+icon('plane')+'<strong>'+esc(f.call)+'</strong><span class="tag">'+esc(f.type)+'</span><button id="unselect" title="Deselect aircraft">'+icon('x')+'</button></div>'+
     '<div class="pair">'+esc(f.origin||'—')+icon('arrow-right')+esc(f.dest||'—')+'<small>'+esc(f.arrived?'Arrived':f.stationary?'Incomplete':f.source)+'</small></div>'+
     '<div class="values"><div><small>Altitude</small>'+fmt(f.alt)+' <span>ft</span></div><div><small>Heading</small>'+degree(f.heading)+'</div><div><small>Groundspeed</small>'+fmt(f.gs)+' <span>kt</span></div></div>'+
@@ -82,11 +121,16 @@ function details(f){
     (f.route?'<h3>Filed route</h3><code>'+esc(f.route)+'</code>':'')+
     (f.exhausted?'<p class="note">Estimated fuel exhausted. Motion continues for analysis only.</p>':'')+(f.missedFixes.length?'<p class="note">Missed fixes · '+esc(f.missedFixes.map(m=>m.name).join(', '))+'</p>':'')+'<h3>Modeled path · '+f.path.length+' points</h3><code>'+esc(f.path.map(p=>(p[5]?p[5]+' ':'')+p[0]).join(' → ')||'Position only. No published fixes. Projecting motion for eight minutes.')+'</code>'+
     '<p>Estimated mass, nominal engine and wind. Fuel burn excludes unmodeled intervals. ETA uses current wind and planned leg speeds.</p><div class="buttons"><button class="secondary" id="locate">Center aircraft</button><button class="secondary" id="routeView">View route</button></div>')
-  $('locate').onclick=()=>{dialog.close();choose(f);view.focus(f,6)}
-  $('routeView').onclick=()=>{dialog.close();choose(f);$('recenter').click();view.reveal(f)}
+  $('locate').onclick=()=>{dialog.close();ui.go('airspace');choose(f);view.focus(f,6)}
+  $('routeView').onclick=()=>{dialog.close();ui.go('airspace');choose(f);$('recenter').click();view.reveal(f)}
 }
 function updateStats(){
-  const s=state,m=evaluate(s.flights,s.t)
+  const s=state
+  put($('time'),utc(s.t)+' UTC')
+  put($('elapsed'),'+'+duration(s.t-s.start))
+  refreshPage()
+  if(ui.page!=='simulation')return
+  const m=evaluate(s.flights,s.t)
   let scheduled=0,onTime=0
   for(const f of s.flights)if(f.target){const at=eta(f);if(at){scheduled++;if(at<=f.target+900)onTime++}}
   const c=s.comparison
@@ -103,16 +147,24 @@ function updateStats(){
     ['shield-alert',live?'TFR overlaps':'Separation losses',live?s.violations.size:s.losses.size,'#ff8797'],
     ['fuel','Fuel burned',m.covered||m.burn?(m.burn>=1000?(m.burn/1000).toFixed(1)+'<small> t</small>':fmt(m.burn)+'<small> kg</small>'):'—','purple']
   ]
+  const statsKey=live?'snapshot':s.split?'comparison':'simulation'
+  if($('stats').dataset.mode===statsKey){
+    $('stats').querySelectorAll('strong').forEach((el,i)=>{
+      const value=String(stats[i][2])
+      if(el.innerHTML!==value)el.innerHTML=value
+    })
+    return
+  }
+  $('stats').dataset.mode=statsKey
   $('stats').innerHTML=stats.map(([ico,label,value,color])=>'<button class="stat" style="--color:'+(color[0]==='#'?color:'var(--'+color+')')+'"><div>'+icon(ico)+label+'</div><strong>'+value+'</strong></button>').join('')
-  $('time').innerHTML=utc(s.t)+' <small>UTC</small>'
-  $('elapsed').textContent='+'+duration(s.t-s.start)
+
 }
 function metrics(){
-  if(state.scanned!==state.t)rescan()
+
   const s=state,m=evaluate(s.flights,s.t)
   const report=s.outcomes.report(s.t,s.flights),ai=report.aiApplied
   const percent=n=>n==null?'—':n.toFixed(1)+'%'
-  modal('metrics','Simulation metrics',comparisonDetails()+'<h3>Conflict outcomes · all traffic</h3>'+kv([
+  $('analysis').innerHTML=comparisonDetails()+'<h3>Conflict outcomes · all traffic</h3>'+kv([
     ['Conflicts detected',report.detected],['Successfully resolved',report.resolved],
     ['Unresolved · separation lost',report.unresolved],['Missed conflicts',report.missed],
     ['New conflicts from AI · estimated',report.aiIntroduced],['Resolution success rate',percent(report.successRate)]])+
@@ -131,7 +183,7 @@ function metrics(){
     (live?'Targets are scheduled runway arrivals where available. TFR overlap uses horizontal footprints only. Activation times, exceptions and altitude limits are unknown.':'Replay targets use planned durations before departure delays. Fuel totals include modeled burn before the replay snapshot.')+
     '</p><p>Separation losses count distinct pairs sampled every two seconds. Airspace entries count distinct aircraft and zone combinations. The eight-minute forecast uses 5 NM and 1,000 ft, increasing to 2,000 ft above FL410.</p>'+
     (s.violations.size?'<details><summary>Airspace entry records</summary><code>'+esc([...s.violations].join(' · '))+'</code></details><br>':'')+
-    '<button id="download" class="secondary">'+icon('download')+'Export run</button>')
+    '<button id="download" class="secondary">'+icon('download')+'Export run</button>'
   $('download').onclick=()=>{
     const a=document.createElement('a');a.download='flight-lab-run.json'
     a.href=URL.createObjectURL(new Blob([JSON.stringify({source:live?'FlightAware':'November 13 replay and adsb.lol',time:s.t,metrics:{...m,conflicts:report,comparison:s.comparison},violations:[...s.violations],losses:[...s.losses],log:s.log,flights:s.flights.map(({guides,past,trail,...rest})=>rest)})],{type:'application/json'}))
@@ -145,6 +197,7 @@ function filtered(){
 }
 const glyphs={heading:['corner-up-right','purple'],altitude:['arrow-up-right','blue'],speed:['gauge','green'],none:['triangle-alert','amber']}
 function feed(){
+  if(ui.page!=='atc')return
   const list=filtered()
   $('count').textContent=list.length
   $('mode').textContent=state.pairs.some(p=>p.ai)?'OpenAI reviewed':'Local planner'
@@ -198,7 +251,7 @@ function rescan(){
   state.scanned=state.t
   feed();card();updateStats();view?.draw()
 }
-let lastFrame=0,elapsed=0,pending=0
+let animate,animationId,lastFrame=0,elapsed=0,pending=0
 function play(value){
   if(!value&&running&&pending>0){
     const rest=pending
@@ -207,7 +260,14 @@ function play(value){
   }
   lastFrame=performance.now()
 
-  running=value;$('play').innerHTML=icon(value?'pause':'play')
+  if(value&&ui.page==='analytics')ui.go('airspace')
+  if(value&&!running)animationId=requestAnimationFrame(animate)
+  if(!value)cancelAnimationFrame(animationId)
+  running=value
+  put($('playState'),value?'Playing':'Paused')
+  $('playState').classList.toggle('playing',value)
+  $('play').setAttribute('aria-label',value?'Pause simulation':'Play simulation')
+  $('play').innerHTML=icon(value?'pause':'play')
   $('play').title=value?'Pause simulation':'Start simulation'
 }
 function measure(){
@@ -238,8 +298,10 @@ function advance(seconds){
 function start(snapshot=null){
   pending=elapsed=0;live=snapshot;opened=null;play(false)
   state.split=!live
+  $('plane').dataset.id=''
   layout()
-  $('dateLabel').textContent=live?'FlightAware':'Nov 13, 2026'
+  $('dateLabel').textContent=live?'FlightAware snapshot':'Matched replay'
+  put($('sessionDate'),live?new Date(live.start*1000).toUTCString().slice(5,16)+' UTC':'13 Nov 2026 UTC')
   for(const id of ['filter','center','region','lookup'])$(id).value=''
   Object.assign(state,createScenario(data,live),{pairs:[],outcomes:new Outcomes(),violations:new Set(),losses:new Set(),log:[]})
   state.t=state.start;state.scanned=null;state.selected=!live?state.flights.find(f=>f.call==='AAL166')||state.flights[0]:state.flights[0]
@@ -253,7 +315,7 @@ $('reset').onclick=()=>start(live)
 $('step').onclick=()=>{play(false);advance(60)}
 $('play').onclick=()=>{play(!running);if(!running)rescan();else{opened=null;feed()}}
 $('home').onclick=()=>switchDisplay(false)
-$('stats').onclick=$('metrics').onclick=()=>{play(false);metrics()}
+$('stats').onclick=()=>ui.go('analytics')
 $('log').onclick=()=>modal('log','Instruction history',state.log.map(l=>'<p>'+utc(l.time)+' · '+esc(l.call)+' · '+esc(l.by)+'<br>'+esc(l.text)+'</p>').join('')||'<p>No instructions applied yet.</p>')
 for(const id of ['filter','center','region'])$(id).oninput=feed
 function search(){
@@ -272,10 +334,10 @@ document.addEventListener('pointerdown',e=>{
 })
 document.onkeydown=e=>{
   if(dialog.open)return
-  if(e.key==='Enter'&&e.target===$('lookup'))$('results').querySelector('button')?.click()
+  if(e.key==='Enter'&&e.target===$('lookup')&&!$('results').hidden)$('results').querySelector('button')?.click()
   if(e.key==='Escape'){$('results').hidden=$('layerList').hidden=true;$('lookup').blur();choose(null)}
   if(e.target.matches('input,select,button'))return
-  if(e.key==='/'){e.preventDefault();$('lookup').focus()}
+  if(e.key==='/'&&ui.page==='airspace'){e.preventDefault();$('lookup').focus()}
   if(e.key===' '){e.preventDefault();$('play').click()}
 }
 
@@ -287,7 +349,7 @@ function sourcePage(){
     (live?'<p>'+live.summary.used+' page requests · '+live.summary.excluded+' records excluded · '+esc(live.summary.stop)+'</p><p>'+esc(Object.entries(Object.groupBy(state.flights,f=>f.source)).map(([k,v])=>v.length+' '+k).join(' · '))+'</p><button class="secondary" id="demo">Return to replay</button>':
     '<p>183 flight legs from November 13, 2026, matched by aircraft and flight-leg ID. The simulation uses modeled FAA routes and archived winds. The recorded side uses adsb.lol observations on the same UTC clock. Gaps over 120 seconds are left blank. Actual landing times use the midpoint between the last airborne and first ground reports.</p>')+
     '<hr><h3>FlightAware AeroAPI</h3><p>Import an airborne US snapshot. Each request is limited to one page. Regional searches run first, followed by details and filed fixes as budget allows. Free usage varies by account and endpoint. Check <a href="https://www.flightaware.com/commercial/aeroapi/" target="_blank" rel="noreferrer">your allowance</a> first.</p>'+
-    '<label><input type="password" id="fa" autocomplete="off" placeholder="'+(status.aero?'Use server key':'FlightAware API key')+'"></label><label>Maximum pages<input style="text-align:right;flex:1" type="number" min="0" max="15000" value="0" id="limit"></label>'+
+    '<label><input type="password" id="fa" aria-label="FlightAware key" autocomplete="off" placeholder="'+(status.aero?'Use server key':'FlightAware API key')+'"></label><label>Maximum pages<input style="text-align:right;flex:1" type="number" min="0" max="15000" value="0" id="limit"></label>'+
     '<label class="agree"><input id="billing" type="checkbox">I verified my available allowance. Requests can incur fees.</label><div class="buttons"><button class="primary" id="import">Import snapshot</button><button class="secondary" hidden id="stop">Stop import</button></div><p id="progress"></p>'+
     '<hr><h3>FAA navigation · Nov 26, 2026</h3><p>'+fmt(Object.keys(data.nav.fixes).length)+' fix and navaid identifiers · '+fmt(data.nav.airways.length)+' airway legs · '+fmt(Object.keys(data.nav.airports).length)+' airports. Replay routes use the Oct 29 cycle.</p>'+
     '<h3>NOAA winds and FAA temporary restrictions</h3><p id="context"></p><div class="buttons"><button id="refresh" class="secondary">'+icon('refresh-cw')+'Refresh context</button><button id="notices" class="secondary">View notices</button></div>'+
@@ -381,14 +443,26 @@ $('settings').onclick=()=>{
 }
 try{
   await Promise.all(['models','map','nasr','winds','replay','context'].map(async k=>data[k==='nasr'?'nav':k]=await (await fetch('/data/'+k+'.json')).json()))
-  status=await api('status')
+  async function connection(){
+    try{status=await api('status');ui.connected(true)}
+    catch{ui.connected(false);setTimeout(connection,5000)}
+  }
+  await connection()
+  window.addEventListener('online',connection)
+  window.addEventListener('offline',()=>ui.connected(false))
   data.observed=await (await fetch('/data/observed.json')).json()
   data.lastRecord=Math.max(...Object.values(data.observed).map(r=>r.arrival[1]))
   start();view=setupMap(data,state,choose)
+  ui.mount(page=>{
+    document.body.classList.remove('wide')
+    if(page==='airspace')view.resize()
+    if(page==='analytics'){play(false);if(state.scanned!==state.t)rescan()}
+    updateStats();card();feed()
+  })
   // Keep the expensive simulation and measurement cadence independent of
   // refresh rate. Draw a prediction from the last committed state in between.
   document.addEventListener('visibilitychange',()=>{lastFrame=performance.now()})
-  function animate(now){
+  animate=now=>{
     const dt=Math.max(0,Math.min(.08,(now-lastFrame)/1000))
     lastFrame=now
     if(running&&!document.hidden){
@@ -399,10 +473,9 @@ try{
         advance(seconds)
       }else view.draw(pending)
     }
-    requestAnimationFrame(animate)
+    if(running)animationId=requestAnimationFrame(animate)
   }
-  requestAnimationFrame(animate)
-}catch(e){console.error(e);toast('Simulator could not load. Start the local server and reload.')}
+}catch(e){console.error(e);$('loading').innerHTML='<div role="alert">Simulator unavailable<small>Check the local server and replay files.</small><button id="retry">Reload simulator</button></div>';$('retry').onclick=()=>location.reload()}
 
 
 function syncRecorded(){
@@ -414,6 +487,8 @@ function layout(){
   document.body.classList.remove('wide')
   $('compare').classList.toggle('current',state.split)
   $('home').classList.toggle('current',!state.split)
+  $('home').setAttribute('aria-pressed',String(!state.split))
+  $('compare').setAttribute('aria-pressed',String(state.split))
   $('compare').disabled=!!live
 }
 function switchDisplay(split){
