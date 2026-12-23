@@ -32,10 +32,12 @@
  </section>
  <section id="trafficPage" data-pages="traffic" hidden></section>
  <section id="atc" data-pages="atc" hidden>
-  <div class="pageHead"><h1>ATC Instructions</h1><span class="space"></span><button hidden id="loadAtcRun" title="Open verified local results without a model call">Load saved Luna run</button><button id="agentButton">Run details</button></div>
-  <div class="tabs"><button id="instructions" aria-pressed="true">Instructions</button><button id="decisions" aria-pressed="false">Luna decisions</button></div>
+  <div class="pageHead"><h1>ATC Instructions</h1><span class="space"></span><button hidden id="loadAtcRun" title="Open verified local results without a model call">Load saved Luna run</button><button id="openCoord" aria-haspopup="dialog">Transfer exercise</button><button id="agentButton">Run details</button></div>
+  <div class="tabs"><button id="instructions" aria-pressed="true">All instructions</button><button id="coordination" aria-pressed="false">Coordination only</button><button id="decisions" aria-pressed="false">Luna decisions</button></div>
 <small hidden id="atcLoadStatus" role="status"></small>
-<div id="filters"><select id="kind" aria-label="Facility type"><option value="">All types</option><option>ARTCC</option><option>TRACON</option><option>Tower</option><option>Ground</option><option>Advisory</option></select><select id="facility" aria-label="Facility"></select>
+<div id="radioPanel" class="row"><select id="replaySource" aria-label="Log source"><option value="current">Current plan</option><option value="archive">Archived replay</option></select>
+<span>Simulated radio · <span id="radioStatus"></span></span></div>
+<div id="filters"><select id="kind" aria-label="Instruction or facility type"><option value="">All types</option><option>ARTCC</option><option>TRACON</option><option>Tower</option><option>Ground</option><option>Advisory</option></select><select id="facility" aria-label="Facility"></select>
 <input id="aircraft" autocomplete="off" placeholder="Filter by aircraft…" aria-label="Filter by aircraft"><button id="clear">Reset</button></div>
 <div class="row status"><span><span id="n"></span><span hidden id="decisionTimeNote"> · UTC at original closest approach</span></span><button id="all">Full day</button><select hidden id="verdict" aria-label="Decision result"><option value="applied">Applied</option><option value="rejected">Rejected</option><option value="skipped">Skipped</option><option hidden value="archived">Archived</option><option value="all">All results</option></select></div><div class="logHeader" aria-hidden="true"><span>UTC</span><span>Callsign</span><span>Facility</span><span>Instruction / disposition</span></div><div id="feed"></div>
 
@@ -49,8 +51,8 @@
   <div class="tools"><select id="alertSource" aria-label="Alert source"><option value="real">Recorded ADS-B</option><option value="sim">Simulation</option></select>
    <select id="alertType" aria-label="Alert type"><option value="">Airborne &amp; surface</option><option value="air">Airborne</option><option value="surface">Surface</option></select>
    <label class="searchBox"><i data-icon="search"></i><input type="search" id="alertQuery" autocomplete="off" aria-label="Filter conflict pair" placeholder="Filter by callsign…"></label></div>
-  <div class="tableWrap"><table><thead><tr><th>Onset UTC</th><th>Aircraft pair</th><th>Type</th><th>Range (NM)</th><th>Vertical (ft)</th><th>Span (s)</th></tr></thead><tbody id="alertRows"></tbody></table></div>
-  <div class="pager row">Sampled proximity alerts<span class="space"></span><button id="alertPrev">Previous</button><span id="alertPage"></span><button id="alertNext">Next</button></div>
+  <div class="tableWrap"><table><thead><tr><th>Onset UTC</th><th>Aircraft pair</th><th>Assessment</th><th>Range (NM)</th><th>Vertical (ft)</th><th>Span (s)</th></tr></thead><tbody id="alertRows"></tbody></table></div>
+  <div class="pager row">Continuous airborne episodes<span class="space"></span><button id="alertPrev">Previous</button><span id="alertPage"></span><button id="alertNext">Next</button></div>
  </section>
  <div class="grip"></div><aside id="conflicts"><h2>Full-day comparison</h2><div id="conflictReport" aria-live="polite"></div></aside>
 </div>
@@ -63,7 +65,7 @@
 <button id="openDecisions" title="See applied Luna plans"><div class="kpiName"><i data-icon="brain-circuit"></i>Luna plans applied <i data-icon="chevron-right"></i></div><div class="kpiValue"><b id="applied">0</b><small id="evaluated">Loading</small></div></button>
 </div>
 
- <p>13 November 2026 UTC. Compare recorded ADS-B with simulated tracks after verified controller changes. The replay uses local data.</p>
+ <p>13 November 2026 UTC · Legacy counterfactual replay. Compare recorded ADS-B with simulated tracks after verified controller changes. The replay uses local data.</p>
  <div class="row"><button id="restart">Start of day</button><button id="resumeMap">Open airspace</button></div>
  <h2>Controller monitoring</h2><p id="monitor"></p><button id="runDetails"><i data-icon="radio"></i>Run details &amp; FAA sources</button>
  </div><div><h2>Applied Luna plans</h2><div id="planList"></div></div></div>
@@ -72,10 +74,14 @@
 <section class="reportPage" data-pages="analytics" hidden>
  <div class="reportInner" id="bench">
  <div class="pageHead"><h1>Analytics</h1></div>
- <div class="tabs"><button id="info" aria-pressed="true">Replay metrics</button><button id="matchedTab" aria-pressed="false">Benchmark</button><button id="trialTab" aria-pressed="false">Human vs Luna</button></div>
-<div id="daily"></div><div id="matchedPanel" hidden>
+ <div class="tabs"><button id="info" aria-pressed="true">Replay metrics</button><button id="sampledTab" aria-pressed="false">Legacy sampling</button><button id="matchedTab" aria-pressed="false">Paired benchmark</button><button id="trialTab" aria-pressed="false">Human vs Luna</button></div>
+<div id="daily"></div><section id="sampledPanel" hidden>
+<h2>Sampled proximity · 13 November 2026 UTC</h2>
+<p>All replay segments on each side. The air screen samples every 10 seconds at or above 10,000 ft. The surface screen samples every 2 seconds when either aircraft moves at 4 kt or faster. Brief encounters can fall between samples. Surface movement and coverage can differ between the two branches.</p>
+<div id="sampledResults" role="status"></div>
+<p>Rates use each branch’s sampled aircraft-hours in that phase. Air and surface counts stay separate. The paired benchmark uses continuous airborne intervals. Actual separation, authorization and alert delivery remain unknown.</p></section><div id="matchedPanel" hidden>
 <div class="row benchTools">
-<label>Separation model<select id="ruleSet"><option value="terminal">Terminal proxy · 3 / 5 NM</option><option value="wide">5 NM below FL600</option><option value="nonrvsm">Non-RVSM sensitivity</option></select></label>
+<label>Separation model<select id="ruleSet"><option value="common">Common + operational</option><option value="terminal">Terminal proxy · 3 / 5 NM</option><option value="wide">5 NM below FL600</option><option value="nonrvsm">Non-RVSM sensitivity</option></select></label>
 <label>Airborne scope<select id="benchFloor"><option value="0">All altitudes</option><option value="10000">10,000 ft and above</option></select></label>
 <label>Recorded track<select id="benchDensity"><option value="full">All reports</option><option value="legacy">Previous sampling</option></select></label>
 <button id="benchCSV">Export CSV</button>
@@ -99,6 +105,23 @@
 <span class="space"></span><button id="regionView" title="Fit Atlanta Center">Center view</button><button id="featured" title="Return to the featured encounter" aria-label="Return to the featured encounter"><i data-icon="history"></i>Featured replay</button><button id="prevPlan" title="Previous applied Luna plan" aria-label="Previous applied Luna plan"><i data-icon="chevron-right"></i></button><span id="markKey">Luna interventions</span><button id="nextPlan" title="Next applied Luna plan" aria-label="Next applied Luna plan"><i data-icon="chevron-right"></i></button></div>
 <div id="scrub"><div class="rail"></div><div id="markers"></div><input type="range" id="time" min="0" max="86399" value="0" aria-label="UTC time"></div><div id="ticks"></div>
 </footer>
+<dialog id="separationDialog" aria-labelledby="sepTitle"><form method="dialog" class="row"><h2 id="sepTitle"></h2><span class="space"></span><button>Close</button></form><div id="sepBody"></div></dialog>
+<dialog id="flightLog"  aria-labelledby="logTitle">
+<div class="row"><h2 id="logTitle"></h2><span class="space"></span><button id="closeLog">Close</button></div>
+<p id="logSummary"></p><div id="logEncounters"></div><div id="flightRows"></div>
+</dialog>
+<dialog id="exerciseDialog" aria-labelledby="coordTitle">
+<button id="coordClose">Close</button><h2 id="coordTitle">Coordination history</h2>
+<p id="coordRecorded"></p>
+<div class="row"><label>Separate synthetic exercise <select id="exercise"><option>Arrival</option><option>Departure</option></select></label>
+<time id="coordTime"></time></div>
+<p>EX1 · Fictional transfer evidence on the shared replay clock. The first five minutes illustrate ownership changes. Historical trajectories stay unchanged.</p>
+<input type="range" id="coordSeek" aria-label="Seek exercise in UTC seconds" min="0" max="300" step="1">
+<div id="coordState"></div><p id="coordAdvisory"></p>
+<div class="row"><select id="channel" aria-label="Channel"><option value="">Both channels</option><option value="coordination">Coordination</option><option value="communication">Communication</option></select>
+<input type="search" id="eventFilter" aria-label="Filter coordination history" placeholder="Position, event or transfer…"></div>
+<div class="tableWrap"><table><thead><tr><th>UTC</th><th>Participants</th><th>Transfer</th><th>Event</th></tr></thead><tbody id="coordRows"></tbody></table>
+<p id="coordEmpty" hidden>No matching events yet. Clear the filters or advance the clock.</p></div></dialog>
 <dialog id="metricsDialog"><button id="close">Close</button><h2 id="metricsTitle">Replay metrics</h2><div id="report"></div></dialog>
 <dialog id="agents"><button id="exitAgents">Close</button><h2>Controller decisions</h2>
 <p id="summary"></p><p id="keyState"></p>

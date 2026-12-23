@@ -4,8 +4,8 @@ JO 7110.65 2-1-6: flag unsafe proximity promptly. Preserve unresolved alerts.
 4-5-1: IFR vertical separation generally uses 1000 ft through FL410; above that 2000 ft.
 Non-RVSM at/above FL290 and other exceptions require different handling.
 5-5-4: radar minima depend on surveillance, facility and circumstances.
-For this exercise screen simultaneous <5 NM lateral and <1000 ft vertical (2000 above FL410).
-Assume RVSM. These are simplified simulation thresholds across facilities.
+Review the supplied simulation candidates. The deterministic verifier controls eligibility.
+Do not infer RVSM approval or authorize a separation reduction.
 Pilot’s Handbook of Aeronautical Knowledge FAA-H-8083-25C chapters 11, 15 and 16:
 aircraft performance, airspace restrictions, and wind correction affect feasibility.
 Heading differs from track, TAS differs from groundspeed. Terrain, wake, clearance,

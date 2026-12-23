@@ -1,10 +1,11 @@
+import {minima} from './public/ztl/separation.js'
 // Screen a whole range of downstream retimings at once. If our original
 // position at u meets a neighbor at t, delaying that point by t-u seconds
 // would bring the aircraft together. An insertion after u is unaffected.
 // This is advisory. The independent verifier still tests the actual path.
 import {sample,pos} from './public/ztl/sample.js'
 import {distance} from './public/engine.js'
-const cell=(p,surface)=>[Math.floor(p[1]*(surface?2100:11)),Math.floor(p[2]*(surface?1600:8))]
+const cell=(p,surface)=>[Math.floor(p[1]*(surface?2100:5)),Math.floor(p[2]*(surface?1600:4))]
 const key=(i,j)=>i*1000000+j
 function ranges(values){
  const out=[]
@@ -45,8 +46,9 @@ function risks(e,w,i,earliest,maxShift){
     const d=t-q.t
     if(d<0)break
     if(d>maxShift)continue
-    if(!ground&&Math.abs(q.alt-p[3])>=(Math.max(q.alt,p[3])>41000?2000:1000))continue
-    if(distance(q,pos(p))>=(ground ? .025 : 5))continue
+    const limit=ground?{h:.025}:minima(q.alt,p[3],false,'guard')
+    if(!ground&&Math.abs(q.alt-p[3])>=limit.v)continue
+    if(distance(q,pos(p))>=limit.h)continue
     const hit={source:q.t-e.t,at:t-e.t,ref,type:other.type,point:[+p[1].toFixed(5),+p[2].toFixed(5),p[3]==null?null:Math.round(p[3])]}
     if(d>0&&(!hits[d]||hits[d].source<hit.source))hits[d]=hit
     if(ground&&q.t<=e.t){

@@ -29,7 +29,7 @@ export function reservations(airports){
   })
   if(f.demand)stored.set(f.id,refs)
  }
- function scan(f,path,floor=-Infinity){
+ function scan(f,path,floor=-Infinity,scenario='terminal'){
   const hits=[]
   visit(f,path,(time,a)=>{
    const lo=Math.floor((a.south-.17)*5),hi=Math.floor((a.north+.17)*5)
@@ -49,7 +49,7 @@ export function reservations(airports){
        else to=Math.min(to,crossing)
       }
      }
-     if(from<to)compare(a,b,from,to,airports,'terminal',e=>hits.push(e))
+     if(from<to)compare(a,b,from,to,airports,scenario,e=>hits.push(e))
     }
    }
   })
@@ -102,6 +102,7 @@ export async function optimize(flights,airports,alternatives){
     const candidate=score(index.scan(f,proposal.path))
     if(pass===4&&candidate[0]>=baseline[0])continue
     if(!better(candidate,best,pass===4))continue
+    if(index.scan(f,proposal.path,-Infinity,'guard').length)continue
     best=candidate;choice=proposal
     if(!best[2])break
    }

@@ -1,3 +1,8 @@
+import {assessmentButton,logEncounters} from './separation-view.js'
+import {useAtlantaAirspace} from './geography.js'
+import {archiveTracks,history as buildHistory,matches,radioStatus} from './flight-history.js'
+import {historyButton,showFlightLog} from './flight-log-view.js'
+import {coordinationView} from './coordination-view.js'
 import {applyTerminal,terminalControls} from './terminal-view.js'
 import {decisionRows,matchDecisions,describeDecision,decisionLabel} from './fleet-decisions.js'
 import {reviewPanel,title} from './fleet-review-view.js'
@@ -25,10 +30,10 @@ async function read(file){
  return plan
 }
 async function start(){
-const [{flights,airports,ring,stats,counts,log},map,archive,fleet,evidence,initial,terminal]=await Promise.all([
+const [{flights,airports,ring,stats,counts,log},map,archive,fleet,evidence,initial,terminal,compiled]=await Promise.all([
  read('region'),fetch('/data/map.json').then(r=>r.json()),
  fetch('/ztl/coverage.json').then(r=>r.json()),read('fleet'),read('leg-evidence'),
- fetch('/ztl/initial.json').then(r=>r.json()),read('schedule')
+ fetch('/ztl/initial.json').then(r=>r.json()),read('schedule'),fetch('/ztl/hybrid.json').then(r=>r.json())
 ])
 const cadence=await fetch('/ztl/cadence.json').then(r=>r.json())
 let next=0,done=0
@@ -43,6 +48,8 @@ async function load(){
 }
 await Promise.all(Array.from({length:4},load))
 restoreStops({flights,log,stats,counts})
+useAtlantaAirspace(airports)
+const archived=archiveTracks(flights,airports,log,compiled)
 // Preserve the controller input and initial-state identity of saved decisions.
 for(const f of flights){
  f.real=f.observed;delete f.observed
@@ -73,7 +80,7 @@ const world={flights,airports,ring,log,fleet}
 for(const f of flights)f.benchmarkEnd=Math.min(f.real.at(-1)[0],f.sim.at(-1)[0])
 world.display=legDisplay(world,evidence)
 const legOf=f=>f?world.display.byId.get(f.id):null
-let companion=null
+let companion=null,encounterStatus=null
 const routes=routeFilter(world,archive,()=>{
  $('results').hidden=true
  $('search').value=''
@@ -336,9 +343,9 @@ function draw(p){
   const bearing=mapBearing(path,r,displaySample)
   c.save();c.translate(x,y);c.rotate(bearing*Math.PI/180)
   const scale=active?1.1:zoom<2?(source==="both"?.62:.77):zoom<10?.85:1
-  if(active){
+  if(active||q===companion){
    c.beginPath();c.arc(0,0,16,0,2*Math.PI);c.fillStyle='#192b39';c.fill()
-   c.strokeStyle='#dbb16a';c.lineWidth=1.4;c.stroke()
+   c.strokeStyle=encounterStatus?.includes('VIOLATION')?'#e57373':encounterStatus?'#82b5d8':'#dbb16a';c.lineWidth=1.4;c.stroke()
   }
   const img=sprite(active?'#f0cd8e':r[3]==null?'#bdabc9':j&&q.fleet?.reason?'#9ca8b5':colors[j])
   const fade=Math.min(1,(t-path[0][0])/5,(path.at(-1)[0]-t)/5)
@@ -365,6 +372,21 @@ function draw(p){
  }
 }
 let filtered=[],limit=100,plans=[],decisionsOnly=false,reviewRows=[]
+let coordinationOnly=false,segment=null,currentHistory,archivedHistory
+function history(){
+ return $('replaySource').value==='archive'?(archivedHistory??=buildHistory(archived)):(currentHistory??=buildHistory(world))
+}
+function segmentAt(f){
+ const source=history().flights
+ return f.parts.find(part=>{
+  const path=source[part.id].sim
+  return path[0][0]<=t&&t<=path.at(-1)[0]
+ })?.id??f.id
+}
+function jumpMessage(id,at){
+ seek(at);select(flights[id],true)
+}
+$('closeLog').onclick=()=>$('flightLog').close()
 $('airTotal').textContent=fmt(counts.aircraft)
 const bank={trials:[]}
 function inspectPair(event,key){
@@ -375,13 +397,23 @@ function inspectPair(event,key){
  lat=(r[1]+q[1])/2;lon=(r[2]+q[2])/2;zoom=event.type==='surface'?113:event.slant<500?70:16;invalidate()
  $('encounter').hidden=false
  $('encounter').textContent=f.call+' / '+g.call+' · '+clock(event.t)+' UTC'+(event.horizontal!=null?' · '+event.horizontal.toFixed(3)+' NM · '+Math.round(event.verticalFt)+' ft vertical':' · '+(event.type==='air'?'Airborne':'Surface')+' alert')
+ if(event.assessment){
+  encounterStatus=event.assessment.classification
+  $('encounter').append(' ',assessmentButton(event,key,world))
+ }
 }
 const bench=openBenchmark({world,bank,cadence,jump:inspectPair})
 const comparison=fleetConflicts(world,ui,inspectPair)
 const readPosition=(f,key)=>position(f,key,t,routes.estimates())?.r
-const detail=inspector({showOperation,now:()=>t,read:readPosition,estimate:(f,key)=>position(f,key,t,routes.estimates())?.estimate,estimates:routes.estimates,log,flights,
+const detail=inspector({showOperation,now:()=>t,read:readPosition,estimate:(f,key)=>position(f,key,t,routes.estimates())?.estimate,estimates:routes.estimates,history,flights,
+ openLog:f=>{seek(t);showFlightLog(history(),segmentAt(f),$('replaySource').selectedOptions[0].text,jumpMessage);logEncounters(world,segmentAt(f),inspectPair)},
  showMap:f=>{if(!readPosition(f,'real')&&!readPosition(f,'sim'))seek(source!=='real'?f.times[2]:f.times[0]);select(f,true);ui.go('airspace')},
- report,clear:()=>select(null),filter:f=>{$('aircraft').value=f.call;mode(false);ui.go('atc')},
+ report,clear:()=>select(null),filter:f=>{
+  segment=segmentAt(f)
+  $('aircraft').value=flights[segment].call
+  $('kind').value=$('facility').value=''
+  mode(false);ui.go('atc')
+ },
  points:()=>showPoints,toggle:()=>{showPoints=!showPoints;if(source==='sim')setSource('real');invalidate();return showPoints}})
 const roster=trafficTable({legCount,getFlights:routes.list,candidates:()=>new Set(world.display.buckets[Math.floor(t/60)]),selected:()=>selected,choose:f=>select(f,true),getState:f=>{
  const p=readPosition(f,'sim')
@@ -425,24 +457,45 @@ function overview(){
  }
 }
 function options(){
- const s=$('facility');s.replaceChildren(new Option('All facilities',''))
- for(const id of [...new Set(log.filter(r=>!$('kind').value||r[2]===$('kind').value).map(r=>r[3]))].sort())s.add(new Option(id,id))
+ const bundle=history(),list=coordinationOnly?bundle.coordination:bundle.rows
+ const kind=$('kind'),facility=$('facility'),k=kind.value,id=facility.value
+ const types=new Set(),sites=new Set()
+ for(const row of list){
+  types.add(row[2])
+  if(!k||row[2]===k)sites.add(row[3])
+  if(row.other){
+   types.add(row.other[0])
+   if(!k||row.other[0]===k)sites.add(row.other[1])
+  }
+ }
+ kind.replaceChildren(new Option('All types',''),...[...types].sort().map(v=>new Option(v,v)))
+ if(types.has(k))kind.value=k
+ else if(k)return options()
+ facility.replaceChildren(new Option('All facilities',''),...[...sites].sort().map(v=>new Option(v,v)))
+ if(sites.has(id))facility.value=id
  filter()
 }
-function filter(preserve=false){
+function filter(){
  const query=$('aircraft').value.trim().toUpperCase()
- filtered=decisionsOnly?matchDecisions(reviewRows,flights,$('verdict').value,query):log.filter(row=>{
-  const [,i,k,id]=row
-  if(($('kind').value&&$('kind').value!==k)||($('facility').value&&$('facility').value!==id))return false
-  return !query||flights[i].search.includes(query)
- })
- if(preserve!==true){limit=100;$('feed').scrollTop=0}
+ if(decisionsOnly){
+  filtered=matchDecisions(reviewRows,flights,$('verdict').value,query)
+  if(segment!=null)filtered=filtered.filter(r=>r.decision.ids.includes(segment))
+ }
+ else{
+  const bundle=history(),criteria={segment,query,kind:$('kind').value,facility:$('facility').value}
+  const rows=coordinationOnly?bundle.coordination:segment==null?bundle.rows:bundle.byFlight.get(segment)||[]
+  filtered=rows.filter(row=>matches(row,flights,criteria))
+ }
+ limit=100;$('feed').scrollTop=0
  feed()
 }
-function mode(decisions){
+function mode(decisions,coord=false){
+ coordinationOnly=coord
+ $('coordination').setAttribute('aria-pressed',String(coord))
+ $('radioPanel').hidden=decisions
  decisionsOnly=decisions
  $('decisions').setAttribute('aria-pressed',String(decisions))
- $('instructions').setAttribute('aria-pressed',String(!decisions))
+ $('instructions').setAttribute('aria-pressed',String(!decisions&&!coord))
  $('kind').hidden=$('facility').hidden=decisions
  $('all').hidden=decisions;$('verdict').hidden=!decisions
  if(fleet){
@@ -451,14 +504,19 @@ function mode(decisions){
   document.querySelectorAll('#atc .logHeader span').forEach((el,i)=>el.textContent=labels[i])
   $('aircraft').placeholder=decisions?'Filter either aircraft…':'Filter by aircraft…'
  }
- filter()
+ options()
 }
+$('replaySource').onchange=()=>{
+ $('kind').value=$('facility').value=''
+ options();detail.show(selected)
+}
+$('coordination').onclick=()=>mode(false,true)
 $('instructions').onclick=()=>mode(false)
 $('decisions').onclick=()=>mode(true)
 $('verdict').onchange=()=>filter()
 $('openDecisions').onclick=()=>{
  $('aircraft').value=$('kind').value='';$('verdict').value='applied'
- options();mode(true);ui.go('atc')
+ segment=null;mode(true);ui.go('atc')
 }
 function jumpPlan(a){
  if(!a)return
@@ -484,8 +542,14 @@ function jumpPlan(a){
 $('nextPlan').onclick=()=>jumpPlan(plans.find(a=>a.at>t+.1)||plans[0])
 $('prevPlan').onclick=()=>jumpPlan(plans.findLast(a=>a.at<t-.1)||plans.at(-1))
 let lastFeed
+function status(){
+ if(ui.page!=='atc'||decisionsOnly)return
+ const f=selected&&history().flights[segmentAt(selected)]
+ put($('radioStatus'),radioStatus(f,t,airports)+($('replaySource').value==='archive'?' · Map shows current plan':''))
+}
 function feed(){
  if(ui.page!=='atc')return
+ status()
  const result=$('verdict').value
  const rows=filtered
  let end=rows.length
@@ -515,10 +579,9 @@ function feed(){
    frag.append(el)
    continue
   }
-  const [at,i,k,id,msg]=row,f=flights[i],el=document.createElement('button')
-  if(legOf(f)===selected)el.className='chosen'
-  el.innerHTML='<time>'+clock(at)+'</time><b>'+clean(f.call)+'</b><small class="facility">'+clean(id)+' · '+clean(k)+'</small><div class="message">'+clean(msg)+'</div>'
-  el.onclick=()=>showOperation(f,Math.max(f.times[2],Math.min(f.times[3],at)))
+  const f=flights[row[1]],el=historyButton(row,f)
+  if(legOf(f)===selected){el.className='chosen';if(row[0]===t)el.setAttribute('aria-current','time')}
+  el.onclick=()=>jumpMessage(segment??f.id,row[0])
   frag.append(el)
  }
  if(end>limit){
@@ -534,7 +597,7 @@ function feed(){
 }
 function select(f,center=false){
  f=legOf(f)
- companion=null
+ companion=null;encounterStatus=null
  selected=f;put($('focusCall'),f?'Selected  '+f.call:'');invalidate();$('results').hidden=true
  detail.show(f)
  if(!f){feed();return}
@@ -567,9 +630,9 @@ function airport(jump){
 }
 function home(){lat=34.3;lon=-84.05;zoom=1;$('airport').value='';select(null)}
 $('airport').onchange=()=>airport(false);$('jump').onclick=()=>airport(true)
-$('kind').onchange=options;$('facility').onchange=filter;$('aircraft').oninput=filter
+$('kind').onchange=options;$('facility').onchange=filter;$('aircraft').oninput=()=>{segment=null;filter()}
 $('all').onclick=()=>{full=!full;$('all').textContent=full?'Up to now':'Full day';filter()}
-$('clear').onclick=()=>{$('aircraft').value='';$('kind').value='';options()}
+$('clear').onclick=()=>{segment=null;$('aircraft').value=$('kind').value=$('facility').value='';options()}
 $('search').oninput=()=>{
  const q=$('search').value.trim().toUpperCase(),box=$('results')
  box.replaceChildren();box.hidden=!q
@@ -631,9 +694,10 @@ function showMovement(e,kind){
  showOperation(e.f,at)
 }
 const example=terminalControls(world,showMovement)
+if(map.unavailable)$('mapNote').textContent='Base map unavailable'
 ui.connected(true)
-options()
 await reviewPanel(world,()=>{
+ currentHistory=undefined
  world.display=legDisplay(world,evidence)
  selected=legOf(selected);companion=legOf(companion)
  routes.refresh()
@@ -642,9 +706,10 @@ await reviewPanel(world,()=>{
  $('sessionSource').textContent='Atlanta Center · '+title(world.review)
  $('benchSide').options[1].text=title(world.review)
  overview()
- filter()
+ options()
  comparison.update();bench.invalidate();report();roster();invalidate()
 },()=>seek(t),()=>{$('verdict').value='applied';mode(true)},read)
+if(!currentHistory)options()
 function showFeatured(){
  if(!example)return
  setSource('sim')
@@ -656,6 +721,7 @@ function showFeatured(){
 $('featured').onclick=()=>{showFeatured();ui.go('airspace')}
 $('regionView').onclick=()=>{home();ui.go('airspace')}
 showFeatured()
+const updateCoordination=coordinationView(world,()=>t,seek,()=>selected)
 let then=performance.now(),lastClock=-1,lastSidebar=0,lastTick=-1
 ui.mount(page=>{
  present(false)
@@ -686,7 +752,7 @@ function frame(now){
   detail.tick();lastTick=Math.floor(t*4)
  }
  if(lastClock!==Math.floor(t)||dirty){
-  lastClock=Math.floor(t);$('time').value=lastClock;$('scrub').style.setProperty('--pct',(100*t/86400)+'%');put($('clock'),clock(t))
+  status();updateCoordination();lastClock=Math.floor(t);$('time').value=lastClock;$('scrub').style.setProperty('--pct',(100*t/86400)+'%');put($('clock'),clock(t))
   $('time').setAttribute('aria-valuetext',clock(t)+' UTC')
   roster()
  }

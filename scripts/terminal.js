@@ -142,6 +142,7 @@ function select(f,retry=false){
    const value=hits[0]*1e8+hits[1]*1e6+hits[2]*10000+hits[3]+
     (delay+(meter||0)+(hold?.seconds||0))*.5+ops.filter(o=>o&&!o.event.stand).length*100-
     (c.sid||c.star?80:0)+(air.at(-1)[0]-air[0][0])*.04
+   if(value<cost&&index.scan(f,path,-Infinity,'guard').length){blocked=true;continue}
    if(value<cost){
     const events=ops.filter(Boolean).map(o=>o.event)
     best={slots,ops,entry:{limits,sidBranch:c.sidBranch,starBranch:c.starBranch,key:f.fleet.key,events,sid:c.sid,star:c.star,hold,meter,delay,path,route:c.route,wake:f.demand.wake,typeModel:f.demand.typeModel}}

@@ -1,3 +1,6 @@
+import {guardPlan} from './guard.js'
+import {insideLimits,minima} from './separation.js'
+import {authority} from './authority.js'
 // Independent, deterministic replay check. No prompt, model risk flags or proposed coordinates are trusted.
 import {sample,pos} from './sample.js'
 import {distance} from '../engine.js'
@@ -7,7 +10,7 @@ export function runway(msg){
  const n=Number(id[1]),s=id[2]
  return n>18?(n-18)+({L:'R',R:'L'}[s]||s):n+s
 }
-export function verify(event,action,flights,log){
+export function verify(event,action,flights,log,world){
  const [at,id,kind,site,msg]=event,f=flights[id]
  const fail=reason=>({ok:false,reason})
  if(!log.includes(event)||!f||!['Ground','Tower','TRACON','ARTCC'].includes(kind))return fail('Unknown assignment')
@@ -15,6 +18,10 @@ export function verify(event,action,flights,log){
  if(!base||t-at>1)return fail('No position')
  const delay=Number.isInteger(action?.delay)&&action.delay>=5&&action.delay<=300?action.delay:action==='wait'?30:0,offset=action==='up'?1200:action==='down'?-1200:0
  if(!offset&&!delay&&action!=='keep')return fail('Unknown action')
+ if(world){
+  const reason=authority({id,at,kind,site,delay,path:f.sim},world)
+  if(reason)return fail(reason)
+ }
  const release=kind==='Tower'&&msg.startsWith('Cleared for takeoff')
 
  if(delay&&(!((kind==='Ground'&&msg.startsWith('Taxi to'))||release)||base[3]!=null||base[4]>32))return fail('No eligible ground release')
@@ -61,10 +68,12 @@ export function verify(event,action,flights,log){
    if(!q||Math.abs(p[1]-q[1])>.09)continue
    if(p[3]==null&&q[3]==null){
     if(distance(pos(p),pos(q))<.025)return fail('Surface proximity')
-   }else if(p[3]!=null&&q[3]!=null&&Math.abs(p[3]-q[3])<(Math.max(p[3],q[3])>41000?2000:1000)&&distance(pos(p),pos(q))<5)return fail('Airborne proximity')
+   }else if(p[3]!=null&&q[3]!=null&&insideLimits(distance(pos(p),pos(q)),Math.abs(p[3]-q[3]),minima(p[3],q[3])))return fail('Airborne proximity')
   }
   if(u>=end)break
   u=Math.min(end,u+(p[3]==null?1:5))
  }
+ const reason=guardPlan(world||{flights},f,path,t,end)
+ if(reason)return fail(reason)
  return {ok:true,path,delay,offset,reason:'Passed replay checks',seconds:Math.round(end-t)}
 }

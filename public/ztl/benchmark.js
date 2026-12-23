@@ -1,18 +1,14 @@
+import {minima as limits} from './separation.js'
 // Research-only pair geometry. Work in a tangent plane for each overlap of
 // two linear ADS-B legs (at most ten seconds). No operational determinations.
 export const FT=1852/.3048
 const DEG=3440.065*Math.PI/180
 const clamp=(x,a,b)=>Math.max(a,Math.min(x,b))
-const cutoffs=[16000,29000,41000,60000]
+const cutoffs=[16000,29000,41000,60000],operational=[16000,23000,29000,41000,45000,60000]
 export const severity=['Proximity','Close','Under 500 ft']
 export function minima(z1,z2,sameApproach,scenario='terminal'){
- const high=Math.max(z1,z2)
- const terminal=high<=16000&&sameApproach&&scenario!=='wide'
- const h=high>=60000?10:terminal?3:5
- const v=high>41000||scenario==='nonrvsm'&&Math.min(z1,z2)>=29000?2000:1000
- return {h,v,context:terminal?'Terminal proxy':high>=60000?'FL600+':'En route / unknown'}
+ return limits(z1,z2,sameApproach,scenario)
 }
-
 // Intersection of |p + t*d| < radius and a given time window. Using the
 // simultaneous interval avoids combining minima reached at different times.
 function interval(x,y,dx,dy,r,lo,hi){
@@ -45,12 +41,17 @@ function terminal(f,airports,y,x){
   if(a?.app&&Math.hypot((a.p[0]-y)*DEG,(a.p[1]-x)*DEG*Math.cos(y*Math.PI/180))<=40)return a.app
  }
 }
-export function record(events,latest,e){
+export function record(events,latest,e,continuous=false){
+ if(continuous)e.ids.sort((a,b)=>a-b)
  const k=e.ids.join('/'),prev=latest.get(k)
- if(!prev||e.start-prev.end>90){
+ if(!prev||e.start-prev.end>(continuous?1e-8:90)){
   events.push(e);latest.set(k,e);return
  }
- prev.end=e.end;prev.duration+=e.duration
+ if(continuous){
+  prev.parts.push(...e.parts)
+  prev.duration=Math.max(prev.end,e.end)-prev.start
+ }else prev.duration+=e.duration
+ prev.end=Math.max(prev.end,e.end)
  prev.rank=Math.max(prev.rank,e.rank)
  if(e.minH<prev.minH){prev.minH=e.minH;prev.th=e.th}
  if(e.minV<prev.minV){prev.minV=e.minV;prev.tv=e.tv}
@@ -63,13 +64,14 @@ export function compare(a,b,from,to,airports,scenario,emit){
  const x1=a.x+a.dx*(from-a.t),x2=b.x+b.dx*(from-b.t)
  const z1=a.z+a.dz*(from-a.t),z2=b.z+b.dz*(from-b.t)
  const span=to-from,z=z1-z2,dz=a.dz-b.dz
- if(Math.abs(z)>=2000+Math.abs(dz*span))return
+ const extended=scenario==='extended'
+ if(Math.abs(z)>=(extended?5000:2000)+Math.abs(dz*span))return
  const lon=DEG*Math.cos((y1+y2)*Math.PI/360)
  const x=(x1-x2)*lon,y=(y1-y2)*DEG,dx=(a.dx-b.dx)*lon,dy=(a.dy-b.dy)*DEG
- const r=Math.max(a.top,b.top)>=60000?10:5
+ const r=extended?12:scenario?.startsWith('guard')||Math.max(a.top,b.top)>=60000?10:5
  if(Math.abs(x)>r+Math.abs(dx*span)||Math.abs(y)>r+Math.abs(dy*span))return
  const splits=[0,span]
- for(const limit of cutoffs){
+ for(const limit of extended||scenario==='common'?operational:cutoffs){
   const l=(limit-z1)/a.dz,m=(limit-z2)/b.dz
   if(l>0&&l<span)splits.push(l)
   if(m>0&&m<span)splits.push(m)
@@ -80,11 +82,11 @@ export function compare(a,b,from,to,airports,scenario,emit){
   if(hi<=lo)continue
   const za=z1+a.dz*mid,zb=z2+b.dz*mid
   let site=''
-  if(Math.max(za,zb)<=16000&&scenario!=='wide'){
+  if(Math.max(za,zb)<=16000&&['terminal','nonrvsm'].includes(scenario)){
    const app=terminal(a.f,airports,y1+a.dy*mid,x1+a.dx*mid)
    if(app&&app===terminal(b.f,airports,y2+b.dy*mid,x2+b.dx*mid))site=app
   }
-  const rule=minima(za,zb,!!site,scenario)
+  const rule=extended?{h:12,v:5000,context:'Evidence search'}:minima(za,zb,!!site,scenario)
   const e=geometry(x,y,z,dx,dy,dz,lo,hi,rule.h,rule.v)
   if(!e)continue
   for(const k of ['start','end','t','th','tv'])e[k]+=from
@@ -111,7 +113,8 @@ export function piece(f,p,q,t,end){
 }
 function scanBin(legs,airports,scenario,emit,focus){
  legs.sort((a,b)=>a.south-b.south)
- const high=legs.some(a=>a.top>=60000),latPad=high?.17:.085,lonPad=high?.22:.11
+ const extended=scenario==='extended'
+ const high=extended||scenario?.startsWith('guard')||legs.some(a=>a.top>=60000),latPad=high?.21:.085,lonPad=high?.26:.11,pad=extended?5000:2000
  // Pad for Atlanta Center's latitude range (31–38 degrees).
  for(let i=0;i<legs.length;i++){
   const a=legs[i]
@@ -119,13 +122,13 @@ function scanBin(legs,airports,scenario,emit,focus){
    const b=legs[j]
    if(b.south>a.north+latPad)break
    if(focus!=null&&a.f.id!==focus&&b.f.id!==focus)continue
-   if(a.east+lonPad<b.west||b.east+lonPad<a.west||a.top+2000<=b.bottom||b.top+2000<=a.bottom||a.f.hex===b.f.hex)continue
+   if(a.east+lonPad<b.west||b.east+lonPad<a.west||a.top+pad<=b.bottom||b.top+pad<=a.bottom||a.f.hex===b.f.hex)continue
    const from=Math.max(a.t,b.t),to=Math.min(a.end,b.end)
    if(from<to)compare(a,b,from,to,airports,scenario,emit)
   }
  }
 }
-export async function evaluate(entries,key,airports,{scenario='terminal',floor=0,progress,stop,focus}={}){
+export async function evaluate(entries,key,airports,{scenario='terminal',floor=0,progress,stop,focus,continuous=['common','extended','guard'].includes(scenario)}={}){
  const tracks=entries.map(f=>({f,path:f[key],i:1})).sort((a,b)=>a.f.start-b.f.start)
  const events=[],latest=new Map(),active=new Set()
  let seconds=0,next=0,last=performance.now()
@@ -158,7 +161,12 @@ export async function evaluate(entries,key,airports,{scenario='terminal',floor=0
   const hits=[]
   scanBin(legs,airports,scenario,e=>hits.push(e),focus)
   hits.sort((a,b)=>a.start-b.start)
-  for(const e of hits)record(events,latest,e)
+  for(const e of hits){
+   // The same endpoint can differ by a few floating-point ULPs.
+   if(continuous&&e.end-e.start<=1e-8)continue
+   if(continuous)e.parts=[{...e}]
+   record(events,latest,e,continuous)
+  }
  }
  events.sort((a,b)=>b.rank-a.rank||a.slant-b.slant)
  return {events,seconds,levels:severity.map((_,i)=>events.filter(e=>e.rank===i).length)}

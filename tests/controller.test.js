@@ -8,7 +8,7 @@ import {resolution} from '../resolution.js'
 import {applyEntry,groups} from '../public/ztl/hybrid.js'
 import {detect,active} from '../public/ztl/traffic.js'
 import {sample} from '../public/ztl/sample.js'
-const leg=(id,z=30000)=>({id,hex:'test'+id,origin:['?'],dest:['?'],route:[],sim:[[0,33,-84.497,z,400,90],[360,33,-83.703,z,400,90]],times:[0,360,0,360]})
+const leg=(id,z=30000)=>({id,rvsm:'approved',hex:'test'+id,origin:['?'],dest:['?'],route:[],sim:[[0,33,-84.497,z,400,90],[360,33,-83.703,z,400,90]],times:[0,360,0,360]})
 function crossing(){
  const a=leg(0),b=leg(1)
  a.real=a.sim
@@ -134,9 +134,15 @@ test('Full day reproduces the residual queue and sends one request per edge case
   assert.deepEqual(entry.audit.citations,[entry.audit.retrieved[0]])
  }
 })
+test('The planning buffer rejects a previously accepted secondary encounter',async()=>{
+ const w=loadWorld(),e=queue[34]
+ const entry=await dispatch(e,w,'fake',async()=>response([packet]))
+ assert.equal(entry.audit.ok,false)
+ assert.equal(entry.audit.why,'Secondary conflict')
+})
 test('A verified numeric model response changes the ZTL path and replays identically from storage',async()=>{
  // Use a reproducible alternative to the local solver grid on a recorded encounter.
- const w=loadWorld(),e=queue[34],id=e.ids[0]
+ const w=loadWorld(),e=queue[666],id=e.ids[0]
  const original=sample(w.flights[id].sim,e.t)
  let calls=0
  const entry=await dispatch(e,w,'fake',async()=>{

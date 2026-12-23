@@ -4,7 +4,9 @@
   "type": "module",
   "scripts": {
     "start": "node server.js",
-    "test": "node --test tests/*.test.js"
+    "test": "node --test tests/*.test.js",
+    "build": "node scripts/static.js",
+    "causal": "node scripts/causal.js"
   },
   "engines": {
     "node": ">=22"

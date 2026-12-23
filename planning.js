@@ -1,3 +1,4 @@
+import {legacyOnly} from './public/ztl/scope.js'
 // Read-only briefing derived from this worker's current replay, including any
 // previously committed changes. All simulation times are relative to onset.
 import {distance,inside} from './public/engine.js'
@@ -32,6 +33,7 @@ export function gaps(times,base,from,to){
  return windows
 }
 export function schedule(e,w){
+ legacyOnly(w)
  const slots=w.log.filter(movement).sort((a,b)=>slot(a)-slot(b))
  const assigned=slots.filter(r=>e.ids.includes(r[1]))
  const airports=new Set(assigned.map(r=>r[3]))
@@ -241,6 +243,7 @@ function feedback(e,w){
  return history
 }
 export function planning(e,w){
+ legacyOnly(w)
  const pair=e.ids.map(id=>w.flights[id])
  const graph=taxiGraph(w.airports[e.site])
  const runways=schedule(e,w)

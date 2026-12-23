@@ -1,9 +1,11 @@
+import {legacyOnly} from './scope.js'
 import {sample,pos} from './sample.js'
 import {distance} from '../engine.js'
 import {active,owner} from './traffic.js'
 import {makePlan} from './maneuver.js'
 import {checkPlan} from './check-plan.js'
 export function solve(e,w){
+ legacyOnly(w)
  if(!active(e,w.flights,w.log))return {clear:true}
  const trials=[],failed=new Set(),air=e.type==='air'
  const span=e.end-e.t
@@ -22,6 +24,7 @@ export function solve(e,w){
  return {failed:[...failed],tried,trials}
 }
 export function describe(e,w){
+ legacyOnly(w)
  const {flights,airports}=w
  const pair=e.ids.map(i=>flights[i])
  const state=(f,t)=>{
@@ -34,11 +37,11 @@ export function describe(e,w){
   const fixes=f.route.map(r=>[r[1],r[2],r[3],r[4],distance(pos(p),{lat:r[2],lon:r[3]})]).sort((a,b)=>a[4]-b[4]).slice(0,6)
   return {index:i,type:f.type,origin:f.origin[0],destination:f.dest[0],nearbyFixes:fixes.map(r=>r.slice(0,4)),
    availableSeconds:[Math.ceil(f.sim[0][0]-e.t),Math.floor(f.sim.at(-1)[0]-e.t)],
-   states:times.map(s=>state(f,e.t+s)),assigned:owner(f,e.t,airports)||null}
+   states:times.map(s=>state(f,e.t+s)),assigned:owner(f,e.t,airports,w)||null}
  })
  const site=e.site||aircraft[0].assigned?.[1]
  const field=airports[site]
- return {event:e.type,utcSeconds:e.t,spanSec:e.end-e.t,times,aircraft,
+ return {mode:'legacy counterfactual',date:'2026-11-13',event:e.type,utcSeconds:e.t,spanSec:e.end-e.t,times,aircraft,
   runway:e.rw||null,slotGap:e.gap??null,runways:field?.run.map(r=>r.slice(0,2))||[],
   failed:e.failed,tried:e.tried}
 }

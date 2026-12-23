@@ -1,3 +1,4 @@
+import {minima} from './ztl/separation.js'
 // Research point-mass model. Degrees true, knots, feet MSL, nautical miles, seconds, kg.
 const D=Math.PI/180,R=3440.065
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
@@ -264,16 +265,16 @@ export function forecast(f,t,env,cmd=f.cmd){
 export function conflict(a,b){
   const A=a.box,B=b.box
   if(A&&B){
-    const gap=Math.max(A.high,B.high)>41000?2000:1000
-    if(A.low-B.high>=gap||B.low-A.high>=gap||A.south-B.north>.09||B.south-A.north>.09)return null
+    const gap=minima(A.high,B.high).v
+    if(A.low-B.high>=gap||B.low-A.high>=gap||A.south-B.north>.18||B.south-A.north>.18)return null
     const lonGap=Math.max(A.west-B.east,B.west-A.east)
-    if(lonGap>.45&&lonGap<180&&Math.max(Math.abs(A.south),Math.abs(A.north))<77)return null
+    if(lonGap>.8&&lonGap<180&&Math.max(Math.abs(A.south),Math.abs(A.north))<77)return null
   }
   let best=null
   for(let i=0;i<Math.min(a.length,b.length)-1;i++){
     const x=a[i],y=b[i],q=a[i+1],r=b[i+1]
     if(Math.abs(x.lat-y.lat)>.35)continue
-    const limit=Math.max(x.alt,y.alt,q.alt,r.alt)>41000?2000:1000
+    const {h,v:limit}=minima(Math.max(x.alt,q.alt),Math.max(y.alt,r.alt))
     const z=x.alt-y.alt,dz=q.alt-r.alt-z
     if(!dz&&Math.abs(z)>=limit)continue
     let lo=0,hi=1
@@ -287,7 +288,7 @@ export function conflict(a,b){
     const dx=delta(q.lon-r.lon)*scale-X,dy=(q.lat-r.lat)*60-Y
     const f=clamp(-(X*dx+Y*dy)/(dx*dx+dy*dy||1),lo,hi)
     const nm=Math.hypot(X+dx*f,Y+dy*f)
-    if(nm<5&&(!best||best.nm>nm))best={nm,vertical:Math.abs(z+dz*f),seconds:(i+f)*stepSec}
+    if(nm<h&&(!best||best.nm>nm))best={nm,vertical:Math.abs(z+dz*f),seconds:(i+f)*stepSec}
   }
   return best
 }

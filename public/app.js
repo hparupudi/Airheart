@@ -1,3 +1,4 @@
+import {minima,insideLimits} from './ztl/separation.js'
 import {playbackControl} from './ztl/pace.js'
 import {compare} from './observed.js'
 import {Outcomes} from './outcomes.js'
@@ -144,7 +145,7 @@ function updateStats(){
     ['plane','Aircraft',s.flights.length-m.arrived,'blue'],
     ['triangle-alert','Conflicts',s.pairs.length,'amber'],
     ['clock-3','On-time forecast',scheduled?Math.round(onTime*100/scheduled)+'%':'—','green'],
-    ['shield-alert',live?'TFR overlaps':'Separation losses',live?s.violations.size:s.losses.size,'#ff8797'],
+    ['shield-alert',live?'TFR overlaps':'Proximity pairs',live?s.violations.size:s.losses.size,'#ff8797'],
     ['fuel','Fuel burned',m.covered||m.burn?(m.burn>=1000?(m.burn/1000).toFixed(1)+'<small> t</small>':fmt(m.burn)+'<small> kg</small>'):'—','purple']
   ]
   const statsKey=live?'snapshot':s.split?'comparison':'simulation'
@@ -165,7 +166,7 @@ function metrics(){
   const report=s.outcomes.report(s.t,s.flights),ai=report.aiApplied
   const percent=n=>n==null?'—':n.toFixed(1)+'%'
   $('analysis').innerHTML=comparisonDetails()+'<h3>Conflict outcomes · all traffic</h3>'+kv([
-    ['Conflicts detected',report.detected],['Successfully resolved',report.resolved],
+    ['Conflicts detected',report.detected],['Cleared forecast',report.resolved],
     ['Unresolved · separation lost',report.unresolved],['Missed conflicts',report.missed],
     ['New conflicts from AI · estimated',report.aiIntroduced],['Resolution success rate',percent(report.successRate)]])+
     '<p>'+report.pending+' pending · '+report.incomplete+' incomplete · '+report.initial+' already in conflict at start. Each pair counts once per run. A detected pair is resolved after eight minutes without separation loss and with no remaining alert, or at arrival. A missed conflict is a loss without prior warning. The rate uses resolved and unresolved pairs only.</p>'+
@@ -176,12 +177,12 @@ function metrics(){
     '<p>'+ai.pending+' AI outcomes pending. Only reviewed pairs can count as AI misses. A new conflict is attributed to AI when the pair first triggers during an applied AI maneuver and the parallel forecast without it stays clear. This is an estimate.</p>'+
     '<details><summary>Pair history</summary>'+report.rows.map(r=>'<p>'+esc(r.calls.join(' / '))+' · '+r.status+' · '+esc(r.actions.map(a=>a.by).join(', ')||'No action')+(r.aiIntroduced?' · AI introduced':'')+'</p>').join('')+'</details><hr><h3>Fleet and airspace</h3>'+kv([
     ['Missed route fixes',s.flights.reduce((n,f)=>n+f.missedFixes.length,0)],
-    ['Aircraft in scenario',s.flights.length],['Predicted conflicts',s.pairs.length],['Losses of separation',s.losses.size],['Instructions applied',s.log.length],
+    ['Aircraft in scenario',s.flights.length],['Predicted conflicts',s.pairs.length],['Proximity pairs',s.losses.size],['Instructions applied',s.log.length],
     ['Arrivals',m.arrived],['Incomplete endpoints',s.flights.filter(f=>f.stationary).length],['Fuel exhausted',s.flights.filter(f=>f.exhausted).length],['On-time arrival rate',m.total?Math.round(100*m.onTime/m.total)+'% ('+m.onTime+'/'+m.total+')':'No timed arrivals'],
     ['Possible TFR overlaps',live?s.violations.size:'No historical feed'],['Fuel burned',fmt(m.burn)+' kg'],['Full fuel coverage',m.covered+' / '+s.flights.length],['Elapsed time',duration(s.t-s.start)]])+
     '<p>On time means arriving within 15 minutes of the target or earlier. The forecast includes en route aircraft. The realized rate uses completed flights with targets only.</p><p>'+
     (live?'Targets are scheduled runway arrivals where available. TFR overlap uses horizontal footprints only. Activation times, exceptions and altitude limits are unknown.':'Replay targets use planned durations before departure delays. Fuel totals include modeled burn before the replay snapshot.')+
-    '</p><p>Separation losses count distinct pairs sampled every two seconds. Airspace entries count distinct aircraft and zone combinations. The eight-minute forecast uses 5 NM and 1,000 ft, increasing to 2,000 ft above FL410.</p>'+
+    '</p><p>Proximity pairs count distinct pairs sampled every two seconds. Airspace entries count distinct aircraft and zone combinations. The eight-minute forecast uses 5 NM (10 from FL600) and 1,000 ft, increasing to 2,000 ft above FL410.</p>'+
     (s.violations.size?'<details><summary>Airspace entry records</summary><code>'+esc([...s.violations].join(' · '))+'</code></details><br>':'')+
     '<button id="download" class="secondary">'+icon('download')+'Export run</button>'
   $('download').onclick=()=>{
@@ -274,9 +275,9 @@ function measure(){
   const active=state.flights.filter(f=>!f.arrived&&!f.stationary).sort((a,b)=>a.lat-b.lat)
   active.forEach((a,i)=>{
     for(const zone of incursions(a,state.env.zones))state.violations.add(a.id+' / '+zone.name)
-    for(let j=i+1;j<active.length&&(active[j].lat-a.lat)<.085;j++){
+    for(let j=i+1;j<active.length&&(active[j].lat-a.lat)<.18;j++){
       const b=active[j]
-      if(Math.abs(a.alt-b.alt)<(Math.max(a.alt,b.alt)>41000?2000:1000)&&distance(a,b)<5){state.losses.add([a.id,b.id].sort().join('/'));state.outcomes.loss(a,b,state.t,state.t===state.start)}
+      if(insideLimits(distance(a,b),Math.abs(a.alt-b.alt),minima(a.alt,b.alt))){state.losses.add([a.id,b.id].sort().join('/'));state.outcomes.loss(a,b,state.t,state.t===state.start)}
     }
   })
 }

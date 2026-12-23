@@ -1,0 +1,126 @@
+"""Extract replay-only November 13 geometry. See TRANSFERS.md for pinned FAA inputs."""
+import csv
+import gzip
+import hashlib
+import io
+import json
+import re
+import struct
+import sys
+from pathlib import Path
+from zipfile import ZipFile
+
+from shapely.geometry import Polygon
+
+ROOT = Path(__file__).resolve().parents[1] / 'public/ztl'
+airports = json.loads(gzip.decompress((ROOT / 'region.json').read_bytes()))['airports']
+
+
+def archive(path, digest):
+    if hashlib.sha256(Path(path).read_bytes()).hexdigest() != digest:
+        raise ValueError('Expected the October 29, 2026 FAA archive')
+    return ZipFile(path)
+
+
+facilities = archive(sys.argv[1], '4305fb5227aaee900a2db089331bf9b6d4e8684fdf6c55654dd292c7743ca468')
+classes = archive(sys.argv[2], 'f0aaf277a13962b9e3081e4a71e14bd1fe570e32937824d1077df96c5ff11fd0')
+
+
+def records():
+    # Fixed-width DBF records correspond to the SHX offsets in record order.
+    with classes.open('Shape_Files/Class_Airspace.dbf') as f:
+        count, header, size = struct.unpack_from('<IHH', f.read(32), 4)
+        fields = []
+        for _ in range((header - 33) // 32):
+            col = f.read(32)
+            fields.append((col[:11].split(b'\0')[0].decode(), col[16]))
+        f.read(header - 32 - 32 * len(fields))
+        for i in range(count):
+            line = f.read(size)
+            row = {}
+            at = 1
+            for name, width in fields:
+                row[name] = line[at:at + width].decode('latin1').strip()
+                at += width
+            yield i, row
+
+
+def polygons():
+    index = classes.read('Shape_Files/Class_Airspace.shx')
+    with classes.open('Shape_Files/Class_Airspace.shp') as shp:
+        for i, row in records():
+            code = 'K' + row['IDENT']
+            if code not in airports or row['CLASS'] not in ('B', 'C', 'D'):
+                continue
+            offset, length = struct.unpack_from('>II', index, 100 + 8*i)
+            shp.seek(offset * 2 + 8)
+            data = shp.read(length * 2)
+            parts, points = struct.unpack_from('<ii', data, 36)
+            if (struct.unpack_from('<i', data)[0] != 15 or parts != 1 or
+                    row['EXCLUSION'] != '0' or row['UPPER_CODE'] != 'MSL' or
+                    row['LOWER_CODE'] not in ('SFC', 'MSL') or row['UPPER_DESC'] not in ('TI', 'TNI')):
+                raise ValueError(row)
+            poly = Polygon(list(struct.iter_unpack('<dd', data[48:48+16*points])))
+            simple = poly.simplify(0.00005, preserve_topology=True)
+            ring = [[round(y, 6), round(x, 6)] for x, y in list(simple.exterior.coords)[:-1]]
+            if not Polygon(ring).is_valid:
+                raise ValueError(code)
+            yield dict(id=code, kind=row['CLASS'], ring=ring,
+                       floor=None if row['LOWER_CODE'] == 'SFC' else int(row['LOWER_VAL']),
+                       top=int(row['UPPER_VAL']), inclusive=row['UPPER_DESC'] == 'TI')
+
+
+def hours(text, state):
+    # This UTC day spans Thursday evening and Friday. All selected local
+    # schedules are identical on those two dates except EZM (handled below).
+    if text == '24':
+        return [0, 86400]
+    start, end = re.search(r'(\d{4})\s*-\s*(\d{4})', text).groups()
+    offset = 0 if 'Z++' in text else 6 if state == 'AL' else 5
+
+    def utc(hhmm):
+        return ((int(hhmm[:2]) + offset) % 24 * 60 + int(hhmm[2:])) * 60
+
+    return [utc(start), utc(end)]
+
+
+direct = {}
+alternate = {}
+tower = {}
+approach = {}
+for row in csv.DictReader(io.TextIOWrapper(facilities.open('ATC_BASE.csv'), encoding='latin1')):
+    code = row['ICAO_ID'] or row['FACILITY_ID']
+    if code not in airports:
+        continue
+    if row['APCH_P_PROV_TYPE_CD'] == 'C' and row['APCH_P_PROVIDER'] != 'ZTL':
+        direct[code] = row['APCH_P_PROVIDER']
+    if row['APCH_S_PROV_TYPE_CD'] == 'C' and row['APCH_S_PROVIDER'] != 'ZTL':
+        alternate[row['APCH_P_PROVIDER']] = row['APCH_S_PROVIDER']
+    if not airports[code]['tower']:
+        continue
+    if not row['TWR_CALL'] or row['FACILITY_TYPE'] == 'NON-ATCT':
+        raise ValueError(code)
+    if code == 'KLSF':  # Monday through early Saturday UTC
+        tower[code] = [0, 86400]
+    elif code == 'KEZM':  # Thursday closes before this UTC day, Friday 0800–1200 EST
+        tower[code] = [13*3600, 17*3600]
+    else:
+        tower[code] = hours(row['TWR_HRS'], row['STATE_CODE'])
+    if row['FACILITY_TYPE'] == 'ATCT-TRACON' and row['CTL_PRVDING_HRS'] != '24':
+        approach[row['FACILITY_ID']] = hours(row['CTL_PRVDING_HRS'], row['STATE_CODE'])
+
+if set(tower) != {k for k, a in airports.items() if a['tower']}:
+    raise ValueError('Tower list mismatch')
+# ATC_RMK airport-specific service windows, all switch to ZTL outside hours.
+local = {k: hours(s, 'AL' if k == 'KAUO' else 'GA') for k, s in {
+    'KAUO': '0515-2200', 'KAHN': '0615-2200', 'KCSG': '0615-2200',
+    'KMCN': '0615-2300', 'KWRB': '0615-2300'}.items()}
+with (ROOT / 'atlanta-airspace.js').open('w') as out:
+    print('// Generated by scripts/atlanta-airspace.py for November 13, 2026 UTC.', file=out)
+    for name, obj in [('towerHours', tower), ('approachHours', approach), ('localHours', local),
+                      ('directCenters', direct), ('alternateCenters', alternate)]:
+        print('export const ' + name + '=' + json.dumps(obj, separators=(',', ':')), file=out)
+    print('export const volumes=[', file=out)
+    for volume in polygons():
+        print(json.dumps(volume, separators=(',', ':')) + ',', file=out)
+    print(']', file=out)

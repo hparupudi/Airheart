@@ -1,3 +1,8 @@
+import {insideLimits,minima} from '../public/ztl/separation.js'
+import {guardPlan} from '../public/ztl/guard.js'
+import {useAtlantaAirspace} from '../public/ztl/geography.js'
+import {geography,authority} from '../public/ztl/authority.js'
+// Legacy counterfactual generator. Causal mode runs through scripts/causal.js.
 // Offline paired experiment. Never calls an external inference or aviation service.
 import {stationaryPath} from '../public/ztl/motion.js'
 import fs from 'node:fs'
@@ -5,6 +10,7 @@ import {gzipSync} from 'node:zlib'
 import {distance,course,smoothPath,gfs,fuelRate,inside} from '../public/engine.js'
 import {sample,pos} from '../public/ztl/sample.js'
 const {airports,flights,frames,ring}=JSON.parse(fs.readFileSync(process.argv[2]))
+useAtlantaAirspace(airports)
 const models=JSON.parse(fs.readFileSync(new URL('../public/data/models.json',import.meta.url)))
 const D=Math.PI/180,clamp=(v,a,b)=>Math.max(a,Math.min(v,b)),round=Math.round
 const log=[],agents=new Map(),epoch=1794528000
@@ -170,30 +176,14 @@ function controlSurface(f,arrival){
  }
 }
 function controller(f,p){
- for(const [k] of [f.origin,f.dest]){
-  const a=airports[k]
-  if(!a||p[3]>16000)continue
-  const d=nm(p,[0,...a.p])
-  if(a.tower&&d<5&&p[3]<a.p[2]+2500)return facility('Tower',k)
-  if(d<45&&a.app)return facility('TRACON',a.app)
- }
- return facility('ARTCC','ZTL '+(p[1]<34?'S':'N')+(p[2]<-84?'W':'E'))
+ return facility(...geography(f,p,airports))
 }
 flights.forEach((f,id)=>{f.id=id;simulate(f)})
 for(const f of flights)controlSurface(f,true)
 for(const f of [...flights].sort((a,b)=>(a.sim[a.roll]?.[0]||0)-(b.sim[b.roll]?.[0]||0)))controlSurface(f,false)
 for(const f of flights){
  if(f.stationary)continue
- let prev
- for(const p of f.sim){
-  if(p[3]==null)continue
-  const agent=controller(f,p)
-  if(prev!==agent){
-   const next=f.route.find(r=>nm(p,[0,r[2],r[3]])<12&&Math.cos((course(pos(p),{lat:r[2],lon:r[3]})-p[5])*D)>.85)
-   agent.issue(f,p[0],(prev?'Handoff accepted. ':'Radar contact. ')+(next?'Proceed via '+next[1]+'.':'Continue on course.'))
-   prev=agent
-  }
- }
+ // Transfer history is generated after all trajectory edits.
  // Thin the tangent arcs while retaining exact fix crossings.
  const fixes=new Set(f.route.map(p=>p[2]+','+p[3]))
  let t=-1e6
@@ -217,10 +207,10 @@ function screen(key,resolve=false){
   for(const f of bucket){
    const p=sample(f[key],t)
    if(!p||p[3]==null||p[3]<10000)continue
-   const x=Math.floor(p[1]*12),y=Math.floor(p[2]*9)
+   const x=Math.floor(p[1]*5),y=Math.floor(p[2]*4)
    for(let a=x-1;a<=x+1;a++)for(let b=y-1;b<=y+1;b++){
     for(const [g,q] of grid.get(a*10000+b)||[]){
-     if(g.hex===f.hex||Math.abs(p[3]-q[3])>=1000||dist(p,q)>=5)continue
+     if(g.hex===f.hex||!insideLimits(dist(p,q),Math.abs(p[3]-q[3]),minima(p[3],q[3],false,'guard')))continue
      const pair=g.id*flights.length+f.id,prior=seen.get(pair)
      seen.set(pair,t)
      if(prior!=null&&t-prior<=90)continue
@@ -241,10 +231,13 @@ function screen(key,resolve=false){
       for(const other of buckets[k]){
        if(other.hex===f.hex)continue
        const o=sample(other.sim,k*15)
-       if(o&&o[3]!=null&&Math.abs(o[3]-point[3]-offset(k*15))<1000&&dist(o,point)<5){safe=false;break}
+       if(o&&o[3]!=null&&insideLimits(dist(o,point),Math.abs(o[3]-point[3]-offset(k*15)),minima(o[3],point[3]+offset(k*15),false,'guard'))){safe=false;break}
       }
      }
-     if(!safe)continue
+     const candidate={id:f.id,at:start,path:affected,kind:agent.kind,site:agent.id}
+     if(!safe||authority(candidate,{flights,airports,log}))continue
+     const trial=f.sim.map(r=>affected.includes(r)?[...r.slice(0,3),r[3]+round(offset(r[0])),...r.slice(4)]:r)
+     if(guardPlan({flights},f,trial,start,t+150))continue
      for(const r of affected)r[3]+=round(offset(r[0]))
      f.lock=t+150
      agent.issue(f,start,(change>0?'Climb':'Descend')+' 1,200 ft for traffic '+g.call+'.')

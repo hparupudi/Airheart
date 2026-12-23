@@ -1,3 +1,4 @@
+import {authority as policy} from './authority.js'
 // The worker and browser replay the same transaction. Case timestamps stay
 // anchored to the original scan. Only operational messages follow a retimed path.
 export function revised(row,plan){
@@ -24,6 +25,11 @@ export function revised(row,plan){
  return next
 }
 export function commit(plans,world){
+ if(new Set(plans.map(p=>p.id)).size!==plans.length)throw new RangeError('Duplicate aircraft')
+ for(const p of plans){
+  const denied=policy(p,world)
+  if(denied||!world.flights[p.id].times)throw new RangeError(denied||'Unknown flight timing')
+ }
  for(const p of plans){
   const f=world.flights[p.id]
   f.sim=p.path;f.times[3]=p.path.at(-1)[0];f.changed=true
@@ -33,6 +39,7 @@ export function commit(plans,world){
    r[0]=next[0];r[4]=next[4]
   }
   const event=[p.at,p.id,p.kind,p.site,p.label]
+  event.maneuver=p.maneuver;event.end=p.until;event.recoveryAt=p.recoveryAt
   event.source='LLM'
   world.log.push(event)
  }

@@ -6,7 +6,7 @@ import {applyEntry} from '../public/ztl/hybrid.js'
 import {sample} from '../public/ztl/sample.js'
 import {detect} from '../public/ztl/traffic.js'
 import {distance} from '../public/engine.js'
-const flight=(id,sim)=>({id,hex:'hex'+id,call:'Test'+id,sim,route:[],origin:['FIELD'],dest:['FIELD'],times:[0,0,sim[0][0],sim.at(-1)[0]]})
+const flight=(id,sim)=>({id,rvsm:'approved',wake:{applicable:false},hex:'hex'+id,call:'Test'+id,sim,route:[],origin:['FIELD'],dest:['FIELD'],times:[0,0,sim[0][0],sim.at(-1)[0]]})
 const ring=[[29,-92],[39,-92],[39,-75],[29,-75]]
 const make=(effect,params={})=>({effect,aircraft:0,intent:'Simulation test',startSec:0,durationSec:0,delaySec:0,level:false,altitudeFt:0,turnDeg:0,speedKt:0,via:[],...params})
 function encounter(){

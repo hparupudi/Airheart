@@ -1,3 +1,4 @@
+import {speaker} from './flight-history.js'
 import {terminalInfo} from './terminal-view.js'
 import {$,clean,icon,put,fmt} from '../workspace.js'
 import {categories} from './coverage.js'
@@ -23,7 +24,7 @@ function profile(f){
  <path d="M0 2H300M0 41H300M0 80H300"/>${lines.join('')}<path id="cursor" d="M0 0V83"/></svg>
  <div class="row"><time>${clock(min)}</time><span class="space"></span><time>${clock(max)}</time></div></div>`
 }
-export function inspector({showOperation,now,read,estimate,estimates,showMap,report,filter,clear,points,toggle,log,flights}){
+export function inspector({showOperation,now,read,estimate,estimates,showMap,report,filter,clear,points,toggle,history,openLog,flights}){
  let current,events=[],recentIndex=-1
  const box=$('detail')
  function show(f){
@@ -34,7 +35,8 @@ export function inspector({showOperation,now,read,estimate,estimates,showMap,rep
    return
   }
   const ids=f.parts.map(p=>p.id)
-  events=log.filter(r=>ids.includes(r[1]))
+  const bundle=history(),{byFlight}=bundle
+  events=[...new Set(ids.flatMap(id=>byFlight.get(id)||[]))].sort((a,b)=>a[0]-b[0])
   const describe=k=>{
    const {ends,notes}=f.side[k]
    return clean([ends.join(' → '),...notes].join(' · '))
@@ -64,11 +66,13 @@ export function inspector({showOperation,now,read,estimate,estimates,showMap,rep
   <div class="flightActions"><div class="row"><button id="points" aria-pressed="${points()}" title="Toggle recorded positions and alternate reports">${fmt(f.side.real.spans.reduce((n,s)=>n+(s.estimate?0:s.path.length),f.markers.length))} points</button>
   <button id="compare">Flight metrics ${icon('chevron-right')}</button></div>
   <details><summary>Planned route</summary><div class="route">${f.stationary?'Stationary · Insufficient movement to infer a flight path':route||(fleet?fleet.reason?'Recorded background':'Direct':'Track guides only')}</div></details></div>
-  <div class="recent"><div class="row"><h3>${icon('radio')}ATC instructions</h3><span class="space"></span><button id="only">View log ${icon('chevron-right')}</button></div>
+  <div class="recent"><div class="row"><h3>${icon('radio')}ATC instructions · ${bundle.flights===flights?'Current plan':'Archived replay'}</h3></div>
+  <div class="row"><button id="only">Filter ATC</button><button id="openLog" aria-haspopup="dialog">Flight log ${icon('chevron-right')}</button></div>
   <div id="recentRows"></div></div>`
   for(const b of box.querySelectorAll('[data-op]'))b.onclick=()=>showOperation(flights[+b.dataset.op],+b.dataset.at)
   $('deselect').onclick=clear;$('compare').onclick=()=>report(f)
   $('locateFlight').onclick=()=>showMap(f)
+  $('openLog').onclick=()=>openLog(f)
   $('only').onclick=()=>filter(f)
   $('points').onclick=()=>{$('points').setAttribute('aria-pressed',String(toggle()))}
   tick()
@@ -96,7 +100,7 @@ export function inspector({showOperation,now,read,estimate,estimates,showMap,rep
   recentIndex=index
   $('recentRows').innerHTML=events.slice(Math.max(0,index-2),index+1).reverse().map(row=>{
    const [at,i,,site,msg]=row
-   return '<div><time>'+clock(at)+'</time> '+clean(site)+'<p>'+clean(i===f.id?'':flights[i].call+' · ')+clean(msg)+'</p></div>'
+   return '<div><time>'+clock(at)+'</time> '+clean(site)+' · '+clean(speaker(row))+'<p>'+clean(i===f.id?'':flights[i].call+' · ')+clean(msg)+'</p></div>'
   }).join('')||(f.fleet?.reason?'<p>Kept in the conflict scan as recorded traffic.</p>':'<p>No instructions yet at this time.</p>')
  }
  return {show,tick}

@@ -88,7 +88,10 @@ test('Decision guide excludes known blocked delays and uses a strictly longer ai
  }
 })
 test('A real crossing has a vertical alternative consistent with the rate and pair-only calculations',()=>{
- const e=queue[34],b=planning(e,world).brief
+ // A wider reservation now rules out the formerly suggested offset on case 34.
+ const old=queue[34]
+ assert.deepEqual(guide(old,world,planning(old,world).brief)[0].levelOffsetWithOriginalPairOnlyFt,[])
+ const e=queue[666],b=planning(e,world).brief
  const g=guide(e,world,b)[0]
  assert.ok(allowed(g.levelOffsetWithOriginalPairOnlyFt,-1200))
  assert.ok(!allowed(g.levelOffsetWithOriginalPairOnlyFt,0))

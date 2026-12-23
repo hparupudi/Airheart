@@ -1,3 +1,4 @@
+import {legacyOnly} from './public/ztl/scope.js'
 import {guide} from './guide.js'
 import {planning} from './planning.js'
 import {readFileSync} from 'node:fs'
@@ -8,6 +9,7 @@ import {retrieve} from './retrieval.js'
 const {frames,metar,types}=JSON.parse(gunzipSync(readFileSync(new URL('./manuals/environment.json.gz',import.meta.url))))
 const round=Math.round
 export function expand(c,e,w){
+ legacyOnly(w)
  const pair=e.ids.map(id=>w.flights[id])
  const get=(f,d=0)=>sample(f.sim,e.t+d)
  const fields=new Set(),operations=[]

@@ -1,3 +1,5 @@
+import {guardPlan} from './guard.js'
+import {legacyOnly} from './scope.js'
 // Off by default. A review operates on a private copy of the deterministic
 // simulation. No display leg, archive samples, forecasts or controller logs.
 import {sample} from './sample.js'
@@ -134,7 +136,7 @@ export function noHarm(before,after,target){
  return !target||remaining.has(target)
 }
 
-export async function verify(e,reply,flights,airports,events,bulk){
+export async function verify(e,reply,flights,airports,events,bulk,separationEvidence){
  const reject=reason=>({status:'rejected',reason})
  if(!events[0].includes(e)||reply?.caseId!==identity(e))return reject('Stale case')
  if(Object.keys(reply).length!==2||!Number.isInteger(reply.choice))return reject('Invalid proposal')
@@ -150,6 +152,8 @@ export async function verify(e,reply,flights,airports,events,bulk){
   if(!noHarm(prior,next,floor?null:e))return reject('Target remains or another encounter worsens')
   updated[floor]=events[floor].filter(p=>!p.ids.includes(f.id)).concat(next).sort(order)
  }
+ const unsafe=guardPlan({flights,separationEvidence},f,path,path[0][0],path.at(-1)[0],e.ids)
+ if(unsafe)return reject(unsafe)
  return {status:'accepted',reason:option.slowPct?'Pace −'+option.slowPct+'%':option.shiftSeconds?'Release shift '+option.shiftSeconds+' s':'Temporary altitude '+option.offsetFt+' ft',f,path,updated}
 }
 export const mockProvider=async packet=>({caseId:packet.caseId,choice:0})
@@ -173,6 +177,7 @@ export function readReview(storage,provider){
  return run.decisions
 }
 export async function review(world,{n,provider,propose,saved,progress=()=>{}}){
+ legacyOnly(world)
  const {fleet,airports}=world
  // Always start with the packed deterministic paths, even after a prior run.
  const flights=world.flights.map(f=>({id:f.id,hex:f.hex,origin:f.origin,dest:f.dest,route:f.route,
@@ -190,7 +195,7 @@ export async function review(world,{n,provider,propose,saved,progress=()=>{}}){
   else if(!packet.options.length)result={status:'skipped',reason:'No eligible maneuver'}
   else{
    const reply=saved?{caseId,choice:saved[i].choice}:await propose(packet)
-   result=await verify(e,reply,flights,airports,events)
+   result=await verify(e,reply,flights,airports,events,null,world.separationEvidence)
    if(reply?.caseId===caseId&&Number.isInteger(reply.choice)&&Object.keys(reply).length===2)choice=reply.choice
   }
   const {status,reason}=result
@@ -219,6 +224,7 @@ export async function review(world,{n,provider,propose,saved,progress=()=>{}}){
   net:scans[key(0)].events.length-fleet.scans[key(0)].events.length}
 }
 export function installReview(world,run){
+ legacyOnly(world)
  for(const f of world.flights){
   if(!adjustable(f))continue
   f.sim=run?.changed.get(f.id)||f.fleet.path

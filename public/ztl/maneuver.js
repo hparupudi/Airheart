@@ -1,3 +1,4 @@
+import {authority as policy} from './authority.js'
 // Temporary profile changes with an exact return to the timed baseline.
 // Lateral and speed maneuvers use smooth cross-track and along-track displacement.
 import {distance,course,move,inside,norm} from '../engine.js'
@@ -11,7 +12,7 @@ export function makePlan(e,id,params,world){
  if(e.type==='surface'&&params.taxiShiftSec){
   const shift=params.taxiShiftSec
   if(!Number.isInteger(shift)||Math.abs(shift)>60)return fail('Taxi timing limit')
-  const own=owner(f,e.t,airports)
+  const own=owner(f,e.t,airports,world)
   if(own?.[0]!=='Ground')return fail('Ground control unavailable')
   // Adjust intermediate taxi timing without moving the runway release.
   let a=e.t,b=e.end
@@ -39,14 +40,14 @@ export function makePlan(e,id,params,world){
   const tower=e.type==='runway'
   const row=log.find(r=>r[1]===id&&(tower?r[2]==='Tower'&&r[3]===e.site&&r[4].startsWith('Cleared for takeoff'):r[2]==='Ground'&&r[4].startsWith('Taxi to')&&r[0]<=e.t))
   if(!row)return fail('No controllable departure or taxi release')
-  const check=verify(row,{delay:delaySec},flights,log)
+  const check=verify(row,{delay:delaySec},flights,log,world)
   if(!check.ok)return check
   return {ok:true,id,at:row[0],kind:row[2],site:row[3],delay:delaySec,path:check.path,label:'Hold position for '+delaySec+' seconds before release.'}
  }
  if(delaySec||!altitudeFt&&!speedKt&&!turnDeg||Math.abs(altitudeFt)>4000||Math.abs(speedKt)>70||Math.abs(turnDeg)>40||durationSec<90||durationSec>720||leadSec<30||leadSec>360)return fail('Outside maneuver envelope')
  const t=e.t-leadSec,end=t+durationSec
  if(t<f.sim[0][0]||end>f.sim.at(-1)[0]||end<=e.end||end>=86400)return fail('Insufficient time for maneuver and rejoin')
- const own=owner(f,t,airports)
+ const own=owner(f,t,airports,world)
  if(!own)return fail('No assigned facility')
  if(f.windows?.some(([a,b])=>a<end&&b>t))return fail('Overlapping maneuver')
  const start=sample(f.sim,t)
@@ -77,15 +78,17 @@ export function makePlan(e,id,params,world){
  }
  path.push(...f.sim.filter(p=>p[0]>end))
  const details=[altitudeFt&&((altitudeFt>0?'Climb ':'Descend ')+Math.abs(altitudeFt)+' ft'),speedKt&&('speed adjustment '+speedKt+' kt'),turnDeg&&('vector '+Math.abs(turnDeg)+'° '+(turnDeg>0?'right':'left'))].filter(Boolean)
- return {ok:true,id,at:t,end,horizontal:!!(speedKt||turnDeg),kind:own[0],site:own[1],label:details.join(', ')+'. Rejoin profile in '+durationSec+' s.',path}
+ return {ok:true,id,at:t,end,ramp,horizontal:!!(speedKt||turnDeg),kind:own[0],site:own[1],label:details.join(', ')+'. Rejoin profile in '+durationSec+' s.',path}
 }
-export function applyPlan(plan,world){
+export function applyPlan(plan,world,archived=false){
+ if(world.airports||world.ledger||world.mode){const denied=policy(plan,world,archived);if(denied)throw new RangeError(denied)}
  const {flights,log}=world,f=flights[plan.id]
  f.sim=plan.path;f.times[3]=f.sim.at(-1)[0];f.changed=true
  if(plan.delay){
   for(const r of log)if(r[1]===f.id&&r[0]>=plan.at)r[0]+=plan.delay
  }else (f.windows??=[]).push([plan.at,plan.end])
  const event=[plan.at,f.id,plan.kind,plan.site,plan.label]
+ event.end=plan.end;event.ramp=plan.ramp
  event.source=plan.source||'Local solver'
  log.push(event)
  return event

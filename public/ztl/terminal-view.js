@@ -66,7 +66,7 @@ export function terminalSummary({fleet,review}){
  if(review)rows.push([title(review),review.scans['terminal/0/sim'],review.scans['terminal/10000/sim']])
  const count=s=>s.count??s.events.length
  const cell=fn=>rows.map(([,a,b])=>'<td>'+fmt(fn(a,b))+'</td>').join('')
- return '<h2>Airborne proximity · 13 Nov 2026 UTC</h2><div class="scrollTable"><table><tr><th>Terminal proxy</th>'+
+ return '<h2>Archived planner proximity · 13 Nov 2026 UTC</h2><div class="scrollTable"><table><tr><th>Terminal proxy</th>'+
   rows.map(([name])=>'<th>'+name+'</th>').join('')+'</tr>'+
   [['All altitudes',count],['Close or closer',s=>s.levels[1]+s.levels[2]],['Under 500 ft',s=>s.levels[2]],
    ['≥ 10,000 ft',(_,s)=>count(s)],['Under 500 ft at ≥ 10,000 ft',(_,s)=>s.levels[2]],
@@ -138,9 +138,6 @@ export function terminalControls(world,show){
  $('featured').setAttribute('aria-label',$('featured').title)
  $('mapNote').textContent='Gray · recorded background'
  for(const id of ['agentButton','runDetails','trialTab','prevPlan','nextPlan','markKey'])$(id).hidden=true
- $('instructions').textContent='Flight operations'
- $('kind').setAttribute('aria-label','Operation type')
- $('kind').replaceChildren(new Option('All operations',''),...['Runway','Procedure','Hold','Taxi','Crossing','Planner'].map(v=>new Option(v,v)))
  $('facility').setAttribute('aria-label','Airport or center')
  $('planList').previousElementSibling.textContent='Runway schedule · UTC'
  const list=$('planList')

@@ -1,3 +1,4 @@
+import {analyze} from './encounters.js'
 import {sample} from './sample.js'
 import {within} from './motion.js'
 import {scanTraffic} from './traffic.js'
@@ -38,4 +39,32 @@ export function difference(real,sim){
  if(real==null||sim==null)return null
  const delta=sim-real
  return {delta,percent:real?100*delta/real:null}
+}
+
+// One in-flight computation per immutable replay revision. Share the continuous
+// analysis across Analytics, the map, the encounter list and the flight log.
+const cache=new WeakMap()
+export function comparison(world,notify=()=>{}){
+ let task=cache.get(world)
+ if(!task||task.review!==world.review||task.evidence!==world.separationEvidence){
+  const snapshot={...world,flights:world.flights.map(f=>({...f}))}
+  task={review:world.review,evidence:world.separationEvidence,subscribers:new Set(),message:'Preparing tracks…'}
+  cache.set(world,task)
+  task.promise=(async()=>{
+   const result={}
+   for(const side of ['real','sim']){
+    const progress=async (fraction,classified)=>{
+     task.message=(side==='real'?'ADS-B':'Simulation')+' · '+(classified==null?'Scanning ':'Assessing ')+Math.round(100*(classified??fraction))+'%'
+     for(const update of task.subscribers)update(task.message)
+     await new Promise(resolve=>setTimeout(resolve,0))
+    }
+    result[side]=await analyze(snapshot,side,{progress,stop:()=>cache.get(world)!==task})
+    if(!result[side])throw Error('Replay changed')
+   }
+   return result
+  })().catch(err=>{if(cache.get(world)===task)cache.delete(world);throw err})
+ }
+ task.subscribers.add(notify)
+ notify(task.message)
+ return task.promise.finally(()=>task.subscribers.delete(notify))
 }

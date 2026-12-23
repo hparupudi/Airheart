@@ -1,5 +1,7 @@
 # Airheart
 
+See the [offline research replay](docs/atc-replay.md) for the causal runner, transfer exercise, dated FAA source comparison and coverage limits. Run `npm run causal` for three local fixtures or `npm run build` for the static demo.
+
 The home page opens [Atlanta Replay](ZTL.md). The map, airport schedule, decisions, and comparisons share one UTC clock. Old mode links and the former national page open the same workspace. No keys are required for playback or for reading saved Luna results.
 
 
@@ -7,13 +9,19 @@ Local air traffic research simulator for Node.js 22 or newer. No npm dependencie
 
 **Simulation only.** Do not use the displayed tracks, maneuvers, fuel estimates, restrictions or metrics for real flight operations. This app has no connection to aircraft or real ATC systems.
 
+## Separation research
+
+Open **Conflicts** or **Analytics → Paired benchmark** for the common airborne comparison and separate operational assessment. Select an encounter time, then **Details** on the map. Flight logs also link to encounters. The archived planner objective and sampled dashboard retain their original definitions. No synchronized historical ATC clearances are available.
+
+See the [separation engine, dated FAA inventory and study](docs/separation-engine.md) for the evidence contract, uncertainty settings, validation limits and November 13 results. Run `node --max-old-space-size=6000 scripts/separation-study.mjs /tmp/airheart-study` to generate the analysis locally from the packaged data.
+
 ## Start
 
 On macOS double-click **Start Airheart.command**. Keep the Terminal window open while using the app. If the server is already running, the launcher reopens it.
 
 From this folder you can also run `node server.js` and open [Airheart](http://127.0.0.1:8787). Set `PORT` to change the port. Use the numeric loopback address. Run `npm test` for the offline test suite.
 
-Use **Atlanta arrival** to follow a KATL approach, then **Taxi** in the flight inspector. Choose **Split** for the ADS-B comparison. **Simulation** lists departures, arrivals and holds. **ATC Instructions** includes verified and archived decisions. **Analytics** compares proximity and coverage.
+Use **Atlanta arrival** to follow a KATL approach, then **Taxi** in the flight inspector. Choose **Split** for the ADS-B comparison. **Simulation** lists departures, arrivals and holds. **ATC Instructions** combines simulated radio, handoffs, flight operations and review entries in [one log](TRANSFERS.md). **Analytics** compares proximity and coverage.
 
 ## Archived national simulator reference
 

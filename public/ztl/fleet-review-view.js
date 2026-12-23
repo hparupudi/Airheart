@@ -24,6 +24,8 @@ export function reviewPanel(world,refresh,pause,openDecisions,read){
   <button id="reviewReset" disabled>Restore deterministic</button></div>
   <small>Latest batch saved per provider in this browser. Reload checks the saved local run without a model call.</small>
   <p id="reviewProgress" role="status"></p><div id="reviewResults"></div></section>`)
+ const staticDemo=document.documentElement.hasAttribute('data-static')
+ if(staticDemo)$('reviewProvider').querySelector('[value=luna]').remove()
  const start=$('reviewStart'),load=$('reviewLoad'),reset=$('reviewReset'),source=$('reviewProvider'),size=$('reviewSize')
  const progress=message=>$('reviewProgress').textContent=message
  function controls(busy=false){
@@ -94,9 +96,9 @@ export function reviewPanel(world,refresh,pause,openDecisions,read){
   notice.textContent='Opening verified local results…'
   pause();controls(true);progress(notice.textContent)
   try{
-   const response=await fetch('/api/fleet/verified',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})
+   const response=staticDemo?await fetch('/ztl/verified.json'):await fetch('/api/fleet/verified',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})
    if(!response.ok)throw Error()
-   const bytes=await response.arrayBuffer()
+   const bytes=staticDemo?await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer():await response.arrayBuffer()
    const digest=await crypto.subtle.digest('SHA-256',bytes)
    const hash=Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('')
    const run=combinedReview(world,JSON.parse(new TextDecoder().decode(bytes)),await read('schedule-review'),hash)
@@ -115,5 +117,10 @@ export function reviewPanel(world,refresh,pause,openDecisions,read){
  reset.onclick=()=>{display(null);controls()}
  controls();progress(totals())
  if(new URLSearchParams(location.search).get('review')==='luna')openDecisions()
+ if(staticDemo&&!document.documentElement.hasAttribute('data-saved')){
+  $('loadFleetRun').hidden=$('loadAtcRun').hidden=true
+  progress('Deterministic static replay · Saved run unavailable')
+  return
+ }
  return loadFull()
 }

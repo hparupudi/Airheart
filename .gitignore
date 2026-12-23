@@ -2,3 +2,6 @@ api-keys.env
 .env
 .DS_Store
 data/
+
+dist/
+.replay-*/

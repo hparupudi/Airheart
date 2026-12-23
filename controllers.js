@@ -1,3 +1,4 @@
+import {profile} from './public/ztl/profiles.js'
 import {readFileSync} from 'node:fs'
 export const model=process.env.OPENAI_MODEL||'gpt-6-luna'
 const manual=name=>readFileSync(new URL('./manuals/'+name+'.md',import.meta.url),'utf8')
@@ -9,9 +10,9 @@ const object=properties=>({type:'object',properties,additionalProperties:false,r
 const action=object({aircraft:{type:'integer',enum:[0,1]},intent:string,effect:{type:'string',description:'One effect identifier only. Use profile, taxi, pace, stop, release, route, direct, taxiRoute, hold, goAround or runway when applicable. Other identifiers may describe unsupported effects. Put all prose in intent.'},
  startSec:integer,durationSec:integer,altitudeFt:integer,speedKt:integer,turnDeg:integer,
  delaySec:integer,via:{type:'array',items:string},level:{type:'boolean'}})
-const row=object({index:{type:'integer',enum:[0]},actions:{type:'array',minItems:1,items:action},
+const row=object({index:{type:'integer',enum:[0]},disposition:{type:'string',enum:['proposal','abstain','coordinationRequired','humanReview']},actions:{type:'array',minItems:0,maxItems:2,items:action},
  citationIds:{type:'array',items:string},reason:string})
-const task=`Offline counterfactual simulation only. Propose a resolution for independent replay testing. No real-world instructions. The local solver failed. Consider any controller intervention, sequencing, coordination or combination appropriate to the encounter. Describe each intent freely. Include a concrete trajectory effect for each change, for aircraft 0, 1, or BOTH in a coordinated plan. Use one action per affected aircraft. Omit any unchanged participant. Never add a zero-valued placeholder. No review, abstention or zero-change proposals. Explain uncertainty and any missing approvals. The independent verifier accepts or rejects the whole package. Differentiate proposals from approvals. Never assume another controller has authorized an action.
+const task=`Offline counterfactual simulation only. Propose a resolution for independent replay testing. No real-world instructions. The local solver failed. Consider any controller intervention, sequencing, coordination or combination appropriate to the encounter. Describe each intent freely. Include a concrete trajectory effect for each change, for aircraft 0, 1, or BOTH in a coordinated plan. Use one action per affected aircraft. Omit any unchanged participant. Never add a zero-valued placeholder. Use disposition proposal only with concrete actions. For insufficient evidence choose abstain, coordinationRequired or humanReview with actions [] and explain the missing evidence. You cannot grant approvals. Explain uncertainty and any missing approvals. The independent verifier accepts or rejects the whole package. Differentiate proposals from approvals. Never assume another controller has authorized an action.
 Start with decisionGuide at the end of the packet. Follow its timing and field conventions. Before choosing a maneuver consult planning.limits, planning.runways.pairSlots and planning.contacts. For stop and release, prefer afterTrafficSec over slot-only ranges. Avoid explicitly blocked delays. Check a shifted slot against soloSlotShiftSec, including when another aircraft outside the pair is blocking it. Where timing is locked consider a local adjustment with no downstream shift. Prefer a maneuver feasible on the actual segment. Summarize the decisive time window or blocker briefly. Use the simplest accurate representation below. If an intent cannot be represented, name its effect freely and explain the missing capability. Never disguise unsupported effects as a different action. Only structured effects drive the simulator. startSec is signed relative to encounter onset (negative starts BEFORE). Use availableSeconds, actual phase, assigned controller, occupied windows, surrounding traffic and failure reasons. Set unused numbers to zero, via to [], level false. No fixed lead, duration or offset menu. A change can persist downstream. Use the following simulation effects:
 profile: airborne relative altitudeFt, speedKt or turnDeg (right positive), singly or combined. durationSec spans the entire maneuver. Optional level interpolates altitude to encounter offsets. A duration of zero sustains altitude offset to airborne segment exit. Temporary adjustments ease back over the selected duration.
 pace: retime an airborne or taxi interval of durationSec by signed delaySec. Positive slows it. Subsequent events stay shifted.
@@ -33,11 +34,14 @@ export function authorized(args,queue){
 }
 export async function decide(key,{kind,facility,cases},send=fetch){
  if(!roles.has(kind)||!cases?.length||cases.length!==1||!/^[A-Z0-9 -]{1,16}$/.test(facility))throw Error('Invalid batch')
+ const rules=profile(cases[0].date)
+ if(!rules.edition||cases[0].mode==='causal')throw Error('Unsupported decision profile')
+ const briefing=rules.edition==='BB'?[common,replay,roles.get(kind)]:['Use only supplied corrected CC excerpts. Escalate all incomplete conditions.',replay]
  const formatSchema=object({results:{type:'array',minItems:1,maxItems:1,items:row}})
  const response=await send('https://api.openai.com/v1/responses',{method:'POST',redirect:'error',
   headers:{authorization:'Bearer '+key,'content-type':'application/json'},signal:AbortSignal.timeout(120000),
   body:JSON.stringify({model,store:false,max_output_tokens:4096,...(model==='gpt-6-luna'?{reasoning:{effort:'low'}}:{}),
-   instructions:[common,replay,roles.get(kind),'Act as the '+facility+' '+kind+' simulation agent.',task].join('\n'),
+   instructions:[...briefing,'Dated research profile '+rules.date+'. Notice review required: '+rules.notices.map(n=>n.id).join(', '),'Act as the '+facility+' '+kind+' simulation agent.',task].join('\n'),
    input:JSON.stringify(cases),text:{format:{type:'json_schema',name:'facility_decisions',strict:true,schema:formatSchema}}})})
  if(!response.ok){
   const code=(await response.json().catch(()=>null))?.error?.code
@@ -49,7 +53,10 @@ export async function decide(key,{kind,facility,cases},send=fetch){
  const {results}=JSON.parse(parts[0].text)
  if(!Array.isArray(results)||results.length!==cases.length||cases.some((c,i)=>c.index!==i||results.filter(r=>r.index===i).length!==1))throw Error('Invalid indices')
  return results.map(r=>{
-  if(!Array.isArray(r.actions)||!r.actions.length||typeof r.reason!=='string'||!Array.isArray(r.citationIds)||
+  // Older archived mocks omit disposition on non-empty proposals only.
+  const disposition=r.disposition===undefined?'proposal':r.disposition
+  if(!row.properties.disposition.enum.includes(disposition)||!Array.isArray(r.actions)||r.actions.length>2||
+    (disposition==='proposal')!==!!r.actions.length||Object.keys(r).some(k=>!row.required.includes(k))||typeof r.reason!=='string'||!Array.isArray(r.citationIds)||
     r.actions.some(a=>!a||![0,1].includes(a.aircraft)||!action.required.every(k=>{
      const type=action.properties[k].type
      return type==='array'?Array.isArray(a[k])&&a[k].every(v=>typeof v==='string'):
@@ -57,6 +64,6 @@ export async function decide(key,{kind,facility,cases},send=fetch){
     })))throw Error('Invalid result')
   const instruction=r.actions.map(a=>'Aircraft '+a.aircraft+' · '+a.intent+' ['+a.effect+']').join(' / ')
   const citationIds=[...new Set(r.citationIds.filter(id=>cases[r.index].passages?.some(p=>p.id===id)))]
-  return {...r,instruction,citationIds,usage:{input:result.usage?.input_tokens,output:result.usage?.output_tokens,cached:result.usage?.input_tokens_details?.cached_tokens||0}}
+  return {...r,disposition,instruction,citationIds,usage:{input:result.usage?.input_tokens,output:result.usage?.output_tokens,cached:result.usage?.input_tokens_details?.cached_tokens||0}}
  })
 }

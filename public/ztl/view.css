@@ -433,3 +433,49 @@ dialog details{margin-block:14px}
 .terminalInfo .row,.boardFilters{flex-wrap:wrap;margin-top:7px}
 .terminalInfo button{font:12px var(--mono);padding:0 8px}
 .boardFilters{margin-bottom:10px}
+
+#exerciseDialog{width:min(820px,95vw)}
+#exerciseDialog .row{justify-content:space-between;flex-wrap:wrap}
+#exerciseDialog .tableWrap{height:min(35vh,360px);overflow:auto;margin-top:12px}
+#exerciseDialog h2{font-size:18px}
+#coordSeek{width:100%;padding:0;cursor:pointer}
+#coordState{font:13px/1.6 var(--mono);color:var(--blue)}
+#coordAdvisory{color:var(--amber)}
+#eventFilter{min-width:230px}
+#sampledResults .increase{color:var(--amber);font-weight:600}
+
+#radioPanel{padding:0 24px 10px;font-size:12px;color:var(--mute);gap:12px;flex-wrap:wrap}
+#flightLog{width:min(920px,96vw)}
+#flightLog h2{font-size:18px;margin:0}
+#logSummary,#flightRows time,#flightRows small,#feed .message small{color:var(--mute)}
+#flightRows{max-height:65vh;overflow:auto}
+#flightRows button{display:grid;grid-template-columns:76px 82px 128px minmax(0,1fr);gap:10px;width:100%;height:auto;text-align:left;align-items:baseline;white-space:normal;line-height:1.5;padding:10px;border:0;border-top:1px solid var(--line);background:none;border-radius:0}
+#flightRows button:hover{background:var(--control)}
+#flightRows button:focus-visible{outline-offset:-3px}
+#flightRows b{font:13px var(--mono);color:var(--blue)}
+:is(#feed,#flightRows) .message small{font:11px var(--mono);white-space:nowrap}
+[data-speaker="ATC"] strong{color:var(--blue)}
+[data-speaker="Pilot"] strong{color:var(--green)}
+[data-phase="incomplete"] strong{color:var(--amber)}
+#detail .recent .row+.row{margin-top:8px}
+@media(max-width:700px){
+ #flightRows button{grid-template-columns:68px 74px 1fr}
+ #flightRows .message{grid-column:1/-1}
+ #radioPanel{padding-inline:12px}
+}
+#atc #feed .chosen[aria-current=time]{box-shadow:inset 4px 0 var(--green);background:var(--control)}
+.assessment{color:var(--blue);font:12px "IBM Plex Sans",sans-serif}
+.assessment[data-status="INSUFFICIENT_TELEMETRY"]{color:var(--mute)}
+.assessment[data-status="SUSPECTED_VIOLATION"]{color:var(--amber)}
+.assessment[data-status="CONFIRMED_VIOLATION"]{color:var(--error)}
+#openAssessment{display:block;margin-top:6px}
+#separationDialog{width:min(630px,94vw);max-height:85vh;overflow:auto}
+#sepBody{overflow-wrap:anywhere}
+#sepBody h3,#scores h3{margin:16px 0 4px}
+#sepBody p{margin:6px 0}
+#logEncounters{max-height:14vh;overflow:auto;margin:6px 0}
+#logEncounters button{display:block;margin:2px 0}
+#conflicts summary,#sepBody summary{color:var(--blue);cursor:pointer;margin-top:12px}
+#conflicts tbody th,#scores tbody th{text-align:left;font-weight:400}
+#conflicts table th:first-child{width:43%}
+#scores tbody th{background:none}

@@ -1,3 +1,5 @@
+import {guardPlan} from './guard.js'
+import {authority as policy} from './authority.js'
 // Independent trajectory screen. No use of model confidence or reasoning.
 import {inside,distance} from '../engine.js'
 import {sample,pos} from './sample.js'
@@ -5,10 +7,14 @@ import {loss,active,owner} from './traffic.js'
 const fail=reason=>({ok:false,reason})
 export function checkPlan(plan,e,world){
  if(!plan.ok)return plan
+ const denied=policy(plan,world)
+ if(denied)return fail(denied)
  const {flights,ring,airports,log}=world
  const {path,id,at,end,delay}=plan,f=flights[id]
  if(!e.ids.includes(id)||!f)return fail('Unassigned aircraft')
  if(delay){
+  const unsafe=guardPlan(world,f,path,at,path.at(-1)[0],e.ids)
+  if(unsafe)return fail(unsafe)
   // Release spacing and the shifted path were checked by verify.js.
   if(f.windows?.length)return fail('Conflict with a later maneuver')
   const other=flights[e.ids.find(i=>i!==id)]
@@ -48,6 +54,8 @@ export function checkPlan(plan,e,world){
   }
   prev=p
  }
+ const deniedPath=guardPlan(world,f,path,at,end,e.ids)
+ if(deniedPath)return fail(deniedPath)
  const others=flights.filter(g=>g.hex!==f.hex&&g.sim[0][0]<=end&&g.sim.at(-1)[0]>=at)
  for(let u=at;;u=Math.min(u+5,end)){
   const p=sample(path,u)

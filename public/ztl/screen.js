@@ -1,3 +1,5 @@
+import {guardPlan} from './guard.js'
+import {authority as policy} from './authority.js'
 // Independent, deterministic checks on the generated trajectories. Never
 // interpret the agent's prose, citations or confidence as authorization.
 import {distance,course,inside} from '../engine.js'
@@ -8,8 +10,10 @@ import {revised} from './changes.js'
 import {delta,requirePlan as check,onRunway,threshold} from './geometry.js'
 
 function authority(p,e,f,w){
+ const denied=policy(p,w)
+ check(!denied,denied)
  const phase=sample(f.sim,p.at)
- const who=owner(f,p.at,w.airports)
+ const who=owner(f,p.at,w.airports,w)
  const surface=['stop','release','taxi','taxiRoute']
  if(e.kind==='Tower'){
   check(['release','goAround','runway','pace','stop'].includes(p.effect),'Requires another controller')
@@ -110,6 +114,8 @@ export function screen(e,w,plans){
  const path=f=>proposed.get(f.id)||f.sim
  for(const p of plans){
   const finish=p.path.at(-1)[0],end=Math.min(finish,p.end)
+  const unsafe=guardPlan(w,w.flights[p.id],p.path,p.at,p.shift?finish:end,e.ids,proposed)
+  check(!unsafe,unsafe)
   const traffic=w.flights.filter(g=>g.hex!==w.flights[p.id].hex&&path(g)[0][0]<=end&&path(g).at(-1)[0]>=p.at)
   for(let t=p.at;;t=Math.min(t+1,end)){
    const v=sample(p.path,t)

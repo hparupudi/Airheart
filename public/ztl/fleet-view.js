@@ -1,3 +1,5 @@
+import {comparison} from './comparison.js'
+import {results,badge} from './separation-view.js'
 import {terminalSummary,terminalReport} from './terminal-view.js'
 import {title,totals} from './fleet-review-view.js'
 import {segmentKey,coverage} from './coverage.js'
@@ -103,15 +105,35 @@ export function fleetControls(world,ui,show){
 
 export function fleetConflicts(world,ui,jump){
  const {flights,fleet}=world
- const cache={}
+ let cache,loading,revision=0
  function update(){
-  for(const key of ['real','sim']){
-   const result=(world.review?.scans||fleet.scans)['terminal/0/'+key]
-   cache[key]=[...result.events].sort((a,b)=>a.t-b.t)
-  }
+  revision++
+  cache=loading=null
   $('alertSource').options[1].text=title(world.review)
-  $('conflictReport').innerHTML=summary(world)
+  $('conflictReport').replaceChildren()
   list()
+ }
+ function load(){
+  if(loading)return
+  const stamp=revision
+  const status=s=>{
+   if(stamp!==revision)return
+   $('alertCount').textContent=s
+   $('alertRows').innerHTML='<tr><td colspan="6">Computing full-day encounters locally…</td></tr>'
+  }
+  loading=comparison(world,status).then(result=>{
+   if(stamp!==revision)return
+   cache={}
+   for(const key of ['real','sim'])cache[key]=[...result[key].events,...result[key].additional].sort((a,b)=>a.t-b.t)
+   $('conflictReport').innerHTML=results(result,world)+'<details><summary>Archived planner comparison</summary>'+summary(world)+'</details>'
+   list()
+  }).catch(()=>{
+   if(stamp!==revision)return
+   loading=null
+   $('alertCount').textContent='Scan unavailable'
+   $('alertRows').innerHTML='<tr><td colspan="6"><button>Retry scan</button></td></tr>'
+   $('alertRows').querySelector('button').onclick=load
+  })
  }
  let page=0
  const group=document.createElement('select')
@@ -127,9 +149,9 @@ export function fleetConflicts(world,ui,jump){
  $('alertSource').value='sim'
  $('alertRows').closest('table').querySelector('th').textContent='Closest UTC'
  $('alerts').querySelector('.pager').firstChild.textContent='Continuous episodes'
- $('conflictReport').innerHTML=summary(world)
  function list(){
   if(ui.page!=='conflicts')return
+  if(!cache)return load()
   const key=$('alertSource').value
   const query=$('alertQuery').value.toUpperCase().trim(),type=$('alertType').value
   const hits=cache[key].filter(e=>
@@ -139,7 +161,7 @@ export function fleetConflicts(world,ui,jump){
   page=Math.min(page,pages-1)
   const rows=hits.slice(page*50,page*50+50)
   $('alertRows').innerHTML=rows.map(e=>'<tr><td><button>'+clock(e.t)+'</button></td><td>'+e.ids.map(i=>clean(flights[i].call)).join(' / ')+
-   '</td><td>'+(e.ids.every(i=>flights[i].fleet.reason)?'Background':'Airborne')+'</td><td>'+e.horizontal.toFixed(2)+'</td><td>'+fmt(e.verticalFt)+'</td><td>'+fmt(e.end-e.start)+'</td></tr>').join('')||
+   '</td><td>'+badge(e)+'</td><td>'+e.horizontal.toFixed(2)+'</td><td>'+fmt(e.verticalFt)+'</td><td>'+fmt(e.duration)+'</td></tr>').join('')||
     '<tr><td colspan="6" class="empty">No matches. Change the altitude or callsign filter.</td></tr>'
   $('alertRows').onclick=e=>{
    const event=rows[e.target.closest('tr')?.sectionRowIndex]

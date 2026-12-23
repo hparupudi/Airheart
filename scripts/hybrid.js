@@ -1,3 +1,4 @@
+import {useAtlantaAirspace} from '../public/ztl/geography.js'
 import {restoreStops} from '../public/ztl/motion.js'
 import fs from 'node:fs'
 import {gunzipSync} from 'node:zlib'
@@ -9,6 +10,7 @@ const read=name=>JSON.parse(gunzipSync(fs.readFileSync(new URL(name+'.json',root
 const world=read('region'),{flights,log,airports}=world
 for(let i=0;i*500<flights.length;i++)read('paths'+i).forEach(([real,sim],j)=>Object.assign(flights[500*i+j],{real,sim}))
 restoreStops(world)
+useAtlantaAirspace(airports)
 const stats=arr=>Object.fromEntries(['air','surface','runway'].map(type=>[type,arr.filter(e=>e.type===type).length]))
 const events=detect(flights,log),plans=[],cases=[]
 console.log('initial',stats(events))

@@ -19,7 +19,7 @@ import {importTraffic,context} from './providers.js'
 const root=fileURLToPath(new URL('./public/',import.meta.url))
 const port=Number(process.env.PORT||8787),host='127.0.0.1:'+port
 const read=name=>JSON.parse(fs.readFileSync(root+'data/'+name+'.json'))
-const nav=read('nasr'),map=read('map')
+const hasData=name=>fs.existsSync(root+'data/'+name+'.json')
 let job,next=0,cached
 // Read only the two credentials, outside the public directory. Pick up edits without a restart.
 function credentials(){
@@ -50,7 +50,7 @@ async function run(job,limit,key){
     if(!r.ok)throw Error('FlightAware HTTP '+r.status+(r.status===429?' · rate limit':r.status===403?' · check plan access':''))
     return r.json()
   }
-  const result=await importTraffic({nav,map,limit,request,progress:p=>job.progress=p,cancel:()=>job.cancel})
+  const result=await importTraffic({nav:read('nasr'),map:read('map'),limit,request,progress:p=>job.progress=p,cancel:()=>job.cancel})
   job.result={...result,context:await ctx}
   job.done=true
 }
@@ -65,6 +65,7 @@ const server=http.createServer(async(req,res)=>{
   if(req.headers.host!==host||req.headers.origin&&req.headers.origin!=='http://'+host)return json({error:'Loopback only'},403)
   try{
     const route=new URL(req.url,'http://'+host).pathname
+    if(route==='/data/map.json'&&!hasData('map'))return json({us:[],lakes:[],borders:[],unavailable:true})
     if(route.startsWith('/api/')){
       if(req.method!=='POST'||req.headers['content-type']!=='application/json'||req.headers.origin!=='http://'+host)return json({error:'Invalid request'},403)
       let body=''
@@ -76,6 +77,7 @@ const server=http.createServer(async(req,res)=>{
       }
       if(route==='/api/context')return json(await refresh())
       if(route==='/api/import'){
+        if(!hasData('nasr')||!hasData('map'))return json({error:'National navigation data unavailable.'},503)
         if(job&&!job.done)return json({error:'An import is running.'},409)
         const key=args.key||credentials().aero
         if(!key||!args.confirm||!Number.isInteger(args.limit)||args.limit<1||args.limit>15000)return json({error:'Set the page budget, key and billing acknowledgment.'},400)
@@ -140,7 +142,7 @@ const server=http.createServer(async(req,res)=>{
       return json({error:'Unknown endpoint'},404)
     }
     const file=path.join(root,route==='/'?'index.html':route)
-    const type={'.js':'text/javascript','.css':'text/css','.html':'text/html','.json':'application/json','.woff2':'font/woff2','.svg':'image/svg+xml'}[path.extname(file)]
+    const type={'.js':'text/javascript','.css':'text/css','.html':'text/html','.json':'application/json','.woff2':'font/woff2','.svg':'image/svg+xml','.png':'image/png'}[path.extname(file)]
     if(req.method!=='GET'||!type||!file.startsWith(root)||!fs.existsSync(file))return json({},404)
     res.writeHead(200,{'Content-Type':type});fs.createReadStream(file).pipe(res)
   }catch(e){json({error:e.message.startsWith('OpenAI HTTP')?e.message:'Request failed. Check network connectivity and input.'},400)}

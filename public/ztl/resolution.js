@@ -13,9 +13,13 @@ function unchanged(a){
    &&!a.level&&!a.via.length
 }
 export function resolution(e,result,w){
- const audit={key:e.key,at:e.t,id:e.ids[result.actions[0].aircraft],kind:e.kind,site:e.site,
+ const audit={key:e.key,at:e.t,id:e.ids[result.actions[0]?.aircraft??0],kind:e.kind,site:e.site,
   ok:false,source:'LLM',label:'Unresolved',reason:result.reason,suggestion:result.instruction,
-  actions:result.actions,version:4}
+  actions:result.actions,version:4,disposition:result.disposition??'proposal'}
+ if(audit.disposition!=='proposal'){
+  audit.why=({abstain:'Abstained',coordinationRequired:'Coordination required',humanReview:'Human review'})[audit.disposition]||'Unsupported disposition'
+  return {audit,plans:[]}
+ }
  try{
   const actions=result.actions.map(normalized).filter(a=>!unchanged(a))
   if(!actions.length)throw new RangeError('No trajectory change')
@@ -26,7 +30,7 @@ export function resolution(e,result,w){
   audit.ok=true
   audit.why='Passed checks'
   audit.label=plans.map(p=>w.flights[p.id].call+' · '+p.label).join(' / ')
-  return {audit,plans}
+  return {audit,plans,encounter:e}
  }catch(error){
   if(!(error instanceof RangeError))throw error
   audit.why=error.message

@@ -1,3 +1,4 @@
+import {useAtlantaAirspace} from './public/ztl/geography.js'
 import {restoreStops} from './public/ztl/motion.js'
 import {resolution} from './resolution.js'
 import {expand} from './context.js'
@@ -38,6 +39,7 @@ export function loadWorld(){
  const world=read('region')
  for(let i=0;i*500<world.flights.length;i++)read('paths'+i).forEach(([real,sim],j)=>Object.assign(world.flights[500*i+j],{real,sim}))
  restoreStops(world)
+ useAtlantaAirspace(world.airports)
  for(const f of world.flights)delete f.real
  install(world,compiled)
  return world

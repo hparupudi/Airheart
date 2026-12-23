@@ -124,6 +124,6 @@ export function build(a,e,w){
  const label=[effect,clock(at)+' UTC',a.durationSec&&a.durationSec+' s',a.altitudeFt&&'altitude Δ '+a.altitudeFt+' ft',
   a.speedKt&&'speed Δ '+a.speedKt+' kt',a.turnDeg&&'turn '+a.turnDeg+'°',a.delaySec&&'timing Δ '+a.delaySec+' s',
   a.level&&'level',a.via.join(' → ')].filter(Boolean).join(' · ')
- return {id,horizontal:!!(a.turnDeg||a.speedKt),stay:effect==='profile'&&!a.durationSec,kind:e.kind,site:e.site,effect,label,at,until,shift,rename,path,
+ return {id,maneuver:a,recoveryAt:e.end,horizontal:!!(a.turnDeg||a.speedKt),stay:effect==='profile'&&!a.durationSec,kind:e.kind,site:e.site,effect,label,at,until,shift,rename,path,
   messageAt:release?.[0]??at,end:shift?Math.max(last,last+shift):until,changedEnd:until+shift}
 }

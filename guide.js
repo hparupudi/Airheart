@@ -1,3 +1,5 @@
+import {minima} from './public/ztl/separation.js'
+import {legacyOnly} from './public/ztl/scope.js'
 import {shiftedTraffic} from './delays.js'
 // Analytical guidance for the model, not a clearance or a substitute for screen().
 // Ranges only cover the stated constraints. Joint plans still require full replay.
@@ -31,10 +33,10 @@ function airGuide(f,other,e,l){
  let above=min,below=max
  for(let t=start;t<=end;t++){
   const q=sample(other.sim,e.t+t),p=sample(f.sim,e.t+t)
-  if(!q||q[3]==null||distance(pos(p),pos(q))>=5)continue
+  if(!q||q[3]==null||distance(pos(p),pos(q))>=minima(p[3],q[3],false,'guard').h)continue
   const scale=t<0?(t-start)/(-start):t>span?(end-t)/(end-span):1
   const base=t<0?from+scale*(z0-from):t>span?to+scale*(z1-to):span?z0+(z1-z0)*t/span:z0
-  const sep=q[3]>41000||base+scale*max>41000?2000:1000
+  const sep=minima(base+scale*max,q[3],false,'guard').v
   if(!scale){
    if(base<q[3]+sep)above=max+1
    if(base>q[3]-sep)below=min-1
@@ -87,6 +89,7 @@ function surfaceGuide(e,l,slots,book){
  return result
 }
 export function guide(e,w,b){
+ legacyOnly(w)
  const pair=e.ids.map(id=>w.flights[id])
  return pair.map((f,i)=>{
   const l=b.limits[i],slots=b.runways.pairSlots.filter(r=>r.aircraft===i)
