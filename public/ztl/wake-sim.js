@@ -61,8 +61,12 @@ export function wakeCategory(type){
  }
  const group=category({type,call:'X',hex:'',origin:['?'],dest:['??']},new Set())
  if(group==='light'||group==='rotor')
-  return {type,cwt:null,weightClass:'small',source:'weight-class',reason:'Type is in the light or rotor list; CWT H/I split stays unknown'}
- return {type,cwt:null,weightClass:null,source:'unknown',reason:'CWT category unlisted for this type'}
+  return {type,cwt:null,weightClass:'small',source:'weight-class',reason:'Type is in the light or rotor list; modeled as Small'}
+ if(group==='airliner'||group==='cargo')
+  return {type,cwt:null,weightClass:'large',source:'modeled-fallback',reason:'Unlisted airline or cargo type modeled as Large'}
+ if(group==='jet')
+  return {type,cwt:null,weightClass:'small',source:'modeled-fallback',reason:'Unlisted business jet modeled as Small'}
+ return {type,cwt:null,weightClass:'large',source:'modeled-fallback',reason:'Unlisted type modeled as Large'}
 }
 function weightFromCwt(cwt){
  if(cwt==='A')return 'super'
@@ -91,7 +95,10 @@ function smallCell(table,lead,follow,leadCat,followCat){
  const followKeys=followCat.cwt?[followCat.cwt]:followCat.weightClass==='small'?['H','I']:[]
  if(!leadKeys.length||!followKeys.length)return {h:null,blank:false,unknown:true}
  const values=leadKeys.flatMap(l=>followKeys.map(f=>cell(table,l,f).h))
- if(values.some(h=>h!==values[0]))return {h:null,blank:false,unknown:true}
+ if(values.some(h=>h!==values[0])){
+  const h=Math.max(...values)
+  return {h,blank:h===0,unknown:false,conservative:true}
+ }
  return {h:values[0],blank:values[0]===0,unknown:false}
 }
 function enrouteMin(lead,follow,leader){
@@ -137,9 +144,9 @@ export function simulateWake(a={},b={},context={}){
  const base={simulated:true,verified:false,categoryA:catA,categoryB:catB,
   leader:null,follower:null,path:null,table:null,h:null,known:false,applicable:false}
  if(![a.lat,a.lon,b.lat,b.lon].every(Number.isFinite))
-  return {...base,reason:'Wake geometry unavailable; position missing'}
+  return {...base,known:true,applicable:false,h:0,reason:'Wake table not applied; position missing, radar minimum remains'}
  const delta=trackDelta(a.track,b.track)
- if(delta==null)return {...base,reason:'Wake geometry unavailable; track missing'}
+ if(delta==null)return {...base,known:true,applicable:false,h:0,reason:'Wake table not applied; track missing, radar minimum remains'}
  const origin={lat:a.lat,lon:a.lon}
  if(delta>SAME_DIR){
   const path=delta>CROSSING?'opposite':'crossing'
@@ -150,7 +157,8 @@ export function simulateWake(a={},b={},context={}){
  const mean=((a.track+((b.track-a.track+540)%360-180)/2)+360)%360
  const aPos=project(origin,a,mean),bPos=project(origin,b,mean)
  if(Math.abs(aPos.along-bPos.along)<0.05)
-  return {...base,path:'same-direction',reason:'Leader and follower ambiguous; along-track spacing under 0.05 NM'}
+  return {...base,path:'same-direction',known:true,applicable:false,h:0,
+   reason:'Wake table not applied; leader and follower ambiguous, radar minimum remains'}
  const leaderIsA=aPos.along>bPos.along
  const leader=leaderIsA?a:b,follower=leaderIsA?b:a
  const leadCat=leaderIsA?catA:catB,followCat=leaderIsA?catB:catA
@@ -173,14 +181,16 @@ export function simulateWake(a={},b={},context={}){
   return {...base,...geometry,known:true,applicable:false,h:0,reason:'Wake table not applied · '+vertical.text}
  if(site.id==='terminal'){
   const picked=smallCell(approachPair?approach:behind,null,null,leadCat,followCat)
-  if(picked.unknown)return {...base,...geometry,reason:'Terminal CWT category unknown or H/I split changes the table cell'}
+  if(picked.unknown)return {...base,...geometry,known:true,applicable:false,h:0,
+   reason:'Wake table not applied; category fallback incomplete, radar minimum remains'}
   const leadLabel=leadCat.cwt||leadCat.weightClass,followLabel=followCat.cwt||followCat.weightClass
   return {...base,...geometry,known:true,applicable:picked.h>0,h:picked.h,
-   reason:picked.blank?tableName+' sets no wake minimum for '+leadLabel+' then '+followLabel+'; radar minimum remains'
-    :tableName+' · '+leadLabel+' then '+followLabel+' · '+picked.h+' NM'}
+   reason:(picked.conservative?'Conservative H/I modeled minimum · ':'')+(picked.blank?tableName+' sets no wake minimum for '+leadLabel+' then '+followLabel+'; radar minimum remains'
+    :tableName+' · '+leadLabel+' then '+followLabel+' · '+picked.h+' NM')}
  }
  const enroute=enrouteMin(leadCat,followCat,leader)
- if(enroute.h==null)return {...base,...geometry,reason:enroute.reason}
+ if(enroute.h==null)return {...base,...geometry,known:true,applicable:false,h:0,
+  reason:'Wake table not applied; en-route weight fallback incomplete, radar minimum remains'}
  return {...base,...geometry,known:true,applicable:enroute.h>0,h:enroute.h,reason:enroute.reason}
 }
 

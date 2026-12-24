@@ -2,15 +2,19 @@
 // Unknown inputs never unlock reduced minima. Modeled capability is distinct
 // from verified facility authorization.
 import {radar,vertical,wake,procedure} from './separation-rules.js'
+import {propulsion} from './services.js'
 export function surveillance(z,verified){
  const known=verified&&radar(verified,z)
  if(known)return {...known,verified:true,reason:'Verified surveillance mode and coverage'}
  return {id:z>=60000?'eram':'eram',h:z>=60000?10:5,verified:false,
   reason:'Surveillance unverified; 3 NM terminal or ERAM reductions are withheld'}
 }
+export function modeledRvsm(type){
+ return propulsion(type).turbojet===true?'approved':'negative'
+}
 export function verticalNeed(a,b,context={}){
  const high=Math.max(a,b),low=Math.min(a,b)
- const negative=context.nonRVSM===true
+ const negative=context.nonRVSM===true||context.rvsmA==='negative'||context.rvsmB==='negative'
  const unknown=low>=29000&&high<=41000&&context.rvsmA!=='approved'&&context.rvsmB!=='approved'&&!negative
   &&context.rvsmA!=='negative'&&context.rvsmB!=='negative'
  const v=vertical(a,b,negative||unknown&&false,context)

@@ -19,10 +19,10 @@ export function service(kind,airspace){
  if(kind==='UNKNOWN'||airspace==='UNKNOWN')return row('indeterminate','Flight rule or airspace unknown',{})
  if(airspace==='F')return row('indeterminate','Class F is not applicable in the United States',{})
  if(kind==='IFR-IFR'){
-  if(airspace==='G')return row('indeterminate','Class G IFR separation is not established from available evidence',{ifr:true})
+  if(airspace==='G')return row('none','Class G has no ATC separation service; IFR see-and-avoid is not a pairwise ATC minimum',{source:'AIM 3-2-7'})
   return row('required-separation','Standard IFR separation in controlled airspace',{h:5,v:1000,source:'AIM 3-2-1 / JO 7110.65 4-5-1, 5-5-4'})
  }
- if(airspace==='A')return row('indeterminate','Class A requires IFR; a VFR participant is inconsistent',{})
+ if(airspace==='A')return row('required-separation','Class A occupancy is modeled as IFR; standard IFR separation applies',{h:5,v:1000,source:'14 CFR 91.135 / JO 7110.65 4-5-1'})
  if(kind==='IFR-VFR'){
   if(airspace==='B')return row('required-separation','Class B IFR/VFR separation',{v:500,source:'JO 7110.65 7-9-4'})
   if(airspace==='C')return row('required-separation','Class C IFR/VFR separation',{v:500,targetResolution:true,source:'JO 7110.65 7-8-3'})
@@ -42,6 +42,6 @@ export function classBCriteria(a,b){
  const left=propulsion(a?.type),right=propulsion(b?.type)
  if(left.turbojet===true||right.turbojet===true)return {h:1.5,v:500,reason:'Turbojet participant: 1.5 NM or 500 ft',known:true}
  if(left.weightClass==='light'&&right.weightClass==='light')
-  return {h:null,v:500,targetResolution:true,reason:'Both types modeled light; target resolution or 500 ft. Weight remains unverified.',known:false}
- return {h:null,v:500,reason:'Weight or propulsion unknown; 1.5 NM credit is withheld',known:false}
+  return {h:0,v:500,targetResolution:false,reason:'Both types modeled light; unverified target resolution is not credited, so 500 ft applies',known:true}
+ return {h:1.5,v:500,reason:'Weight or propulsion unverified; modeled Class B mixed/VFR uses 1.5 NM or 500 ft',known:true}
 }

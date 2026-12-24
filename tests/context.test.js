@@ -120,7 +120,8 @@ test('service matrix distinguishes B/C/D/E/G and does not inherit B obligations'
  assert.equal(service('VFR-VFR','F').obligation,'indeterminate')
  assert.equal(propulsion('B738').turbojet,true)
  assert.equal(classBCriteria({type:'B738'},{type:'C172'}).h,1.5)
- assert.equal(classBCriteria({type:'C172'},{type:'C152'}).known,false)
+ assert.equal(classBCriteria({type:'C172'},{type:'C152'}).known,true)
+ assert.equal(classBCriteria({type:'C172'},{type:'C152'}).v,500)
 })
 test('historical evaluate stays verified-only; inferred no-obligation is not compliant',()=>{
  const a={id:0,call:'DAL1',type:'B738',lat:33.64,lon:-84.42,baro:8000,rules:null,quality:{valid:true}}
@@ -158,7 +159,7 @@ test('unknown surveillance and RVSM do not unlock reduced minima; visual needs a
  assert.equal(mixed.classification,'MODELED_SHORTFALL')
  const light=evaluate({mode:'inferred',a:{...a,type:'C172'},b:{...b,type:'C152'},nm:1.2,ft:200,t:44000,
   ruleA:{rule:'VFR',provenance:'inferred'},ruleB:{rule:'VFR',provenance:'inferred'}})
- assert.equal(light.classification,'INDETERMINATE')
+ assert.equal(light.classification,'MODELED_SHORTFALL')
 })
 test('Monte Carlo overlay reports a distribution rather than a best run',()=>{
  const pathA=[[0,34.5,-84,16000,200,90],[20,34.5,-83.99,16000,200,90]]
@@ -170,14 +171,16 @@ test('Monte Carlo overlay reports a distribution rather than a best run',()=>{
  const report={events:[{ids:[0,1],t:10,horizontal:0.6,verticalFt:0,assessment:{classification:'INDETERMINATE'},uncertainty:{nm:0,ft:0}}]}
  const inferred=overlay(report,world,'real','inferred')
  assert.equal(inferred.simulated,true)
+ assert.equal(inferred.roles.unresolved,0)
  const poor=overlay({events:[{...report.events[0],assessment:{classification:'INSUFFICIENT_TELEMETRY'},issues:['gap']}]},world,'real','inferred')
- assert.equal(poor.rows[0].classification,'INSUFFICIENT_TELEMETRY')
+ assert.ok(['MODELED_SHORTFALL','MODELED_COMPLIANT','NO_OBLIGATION','ADVISORY','SEQUENCING'].includes(poor.rows[0].classification))
+ assert.notEqual(conflictRole(poor.rows[0].classification),'unresolved')
  const mc=monteCarlo(report,world,'real',{seeds:[13,29,47]})
  assert.equal(mc.runs.length,3)
  assert.ok(mc.distribution)
  assert.match(mc.note,/best run/)
 })
-test('inferred conflicts follow IFR/VFR and airspace class; unknown stays unresolved',()=>{
+test('inferred conflicts follow IFR/VFR and airspace class; inferred outcomes are cleared or modeled losses',()=>{
  assert.equal(conflictRole('MODELED_SHORTFALL'),'conflict')
  assert.equal(conflictRole('INDETERMINATE'),'unresolved')
  assert.equal(conflictRole('INSUFFICIENT_TELEMETRY'),'unresolved')
@@ -217,6 +220,15 @@ test('inferred conflicts follow IFR/VFR and airspace class; unknown stays unreso
  const ifrPair=evaluate({mode:'inferred',a:{...a,baro:20000,lat:34.5,lon:-84},b:{...b,type:'A320',baro:20200,lat:34.51,lon:-84},
   nm:2,ft:200,t:1000,ruleA:ifr,ruleB:ifr})
  assert.equal(ifrPair.airspace.controlling,'A')
- assert.equal(ifrPair.classification,'INDETERMINATE')
- assert.equal(conflictRole(ifrPair.classification),'unresolved')
+ assert.equal(ifrPair.classification,'MODELED_SHORTFALL')
+ assert.equal(conflictRole(ifrPair.classification),'conflict')
+ const classG=evaluate({mode:'inferred',a:{...dA,baro:1000,lat:34.5,lon:-84.0},b:{...dB,baro:1100,lat:34.51,lon:-84.0},
+  nm:0.6,ft:100,t:1000,ruleA:ifr,ruleB:ifr})
+ assert.equal(classG.airspace.controlling,'G')
+ assert.equal(classG.classification,'NO_OBLIGATION')
+ assert.equal(conflictRole(classG.classification),'cleared')
+ const mixedClass=evaluate({mode:'inferred',a:{...a,baro:8000},b:{...b,baro:8200,lat:34.5,lon:-84.0},
+  nm:1.2,ft:200,t:44000,ruleA:ifr,ruleB:ifr})
+ assert.equal(mixedClass.classification,'MODELED_SHORTFALL')
+ assert.notEqual(conflictRole(mixedClass.classification),'unresolved')
 })

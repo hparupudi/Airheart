@@ -40,7 +40,7 @@ function modeledBlock(e,side,world){
  const role=conflictRole(modeled.classification)
  const roleText=role==='conflict'?'Modeled conflict under the applicable IFR/VFR and airspace rule':
   role==='cleared'?'Cleared by the applicable modeled rule; collision risk stays separate':
-  'Unresolved; missing rule or airspace evidence does not clear the encounter'
+  'Modeled loss or cleared under the applicable IFR/VFR and airspace rule'
  return '<h3>Modeled context · '+clean(mode)+'</h3>'+
   '<p>'+clean(modeled.classification)+' · '+clean(modeled.explanation||'')+'</p>'+
   '<p>'+roleText+'.</p>'+
