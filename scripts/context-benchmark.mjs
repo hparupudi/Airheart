@@ -9,7 +9,7 @@ import {restoreStops} from '../public/ztl/motion.js'
 import {enrich} from '../public/ztl/benchmark.js'
 import {useAtlantaAirspace} from '../public/ztl/geography.js'
 import {analyze} from '../public/ztl/encounters.js'
-import {overlay,monteCarlo,transitionMatrix} from '../public/ztl/modes.js'
+import {overlay,monteCarlo,transitionMatrix,roleCounts} from '../public/ztl/modes.js'
 import {useMetar} from '../public/ztl/weather.js'
 
 const out=process.argv[2]||'/tmp/airheart-context'
@@ -58,7 +58,7 @@ async function side(key){
  return {
   key,hours:historical.seconds/3600,raw:historical.events.length,
   historical:historical.counts,rate:historical.rate,
-  inferred:inferred.counts,monteCarlo:mc.distribution,
+  inferred:inferred.counts,roles:inferred.roles||roleCounts(inferred.counts),monteCarlo:mc.distribution,
   transitions:transitionMatrix(historical,inferred),
   scanMs,inferredMs,mcMs
  }
@@ -77,7 +77,7 @@ const result={
 writeFileSync(out+'/upgraded.json',JSON.stringify(result,null,2)+'\n')
 console.log(JSON.stringify({
  realRaw:real.raw,simRaw:sim.raw,
- realHistorical:real.historical,realInferred:real.inferred,
- simHistorical:sim.historical,simInferred:sim.inferred,
+ realHistorical:real.historical,realInferred:real.inferred,realRoles:real.roles,
+ simHistorical:sim.historical,simInferred:sim.inferred,simRoles:sim.roles,
  totalMs:result.totalMs
 },null,2))

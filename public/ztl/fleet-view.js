@@ -1,6 +1,6 @@
 import {comparison} from './comparison.js'
 import {results,badge,modeledNames} from './separation-view.js'
-import {overlay,monteCarlo,transitionMatrix} from './modes.js'
+import {overlay,monteCarlo,transitionMatrix,listed} from './modes.js'
 import {terminalSummary,terminalReport} from './terminal-view.js'
 import {title,totals} from './fleet-review-view.js'
 import {segmentKey,coverage} from './coverage.js'
@@ -106,10 +106,11 @@ export function fleetControls(world,ui,show){
 
 export function fleetConflicts(world,ui,jump){
  const {flights,fleet}=world
- let cache,loading,revision=0
+ let cache,loading,revision=0,modeledCache={}
  function update(){
   revision++
   cache=loading=null
+  modeledCache={}
   $('alertSource').options[1].text=title(world.review)
   $('conflictReport').replaceChildren()
   list()
@@ -125,6 +126,7 @@ export function fleetConflicts(world,ui,jump){
   loading=comparison(world,status).then(result=>{
    if(stamp!==revision)return
    cache={}
+   modeledCache={}
    for(const key of ['real','sim'])cache[key]=[...result[key].events,...result[key].additional].sort((a,b)=>a.t-b.t)
    cache.result=result
    showReport()
@@ -151,20 +153,35 @@ export function fleetConflicts(world,ui,jump){
  $('alertSource').value='sim'
   $('alertRows').closest('table').querySelector('th').textContent='Closest UTC'
  const modeSelect=$('evalMode')
- function modeledOf(e,key){
+ const kindSelect=$('alertKind')
+ function modeledList(key,mode){
+  const id=key+'/'+mode
+  if(!modeledCache[id])modeledCache[id]=overlay({events:cache[key]},world,key,mode,13)
+  return modeledCache[id]
+ }
+ function modeledOf(e,key,index){
   const mode=modeSelect?.value||'historical'
   if(mode==='historical')return e
-  const modeled=overlay({events:[e]},world,key,mode,13).rows[0]
+  const modeled=modeledList(key,mode).rows[index]
   return {...e,assessment:{...e.assessment,classification:modeled.classification},modeled}
  }
  function showReport(){
   if(!cache?.result)return
   const mode=modeSelect?.value||'historical'
+  if(kindSelect)kindSelect.hidden=mode==='historical'
   let extra=''
   if(mode!=='historical'){
    const key=$('alertSource').value
    const modeled=mode==='montecarlo'?monteCarlo(cache.result[key],world,key):overlay(cache.result[key],world,key,mode)
    extra='<h3>Modeled '+mode+'</h3><p>'+(mode==='montecarlo'?clean(modeled.note):'Simulated classification on unchanged trajectories. Historical counts stay in the table above.')+'</p>'
+   if(mode!=='montecarlo'){
+    extra+='<table><tbody>'+
+     '<tr><th>Modeled conflicts</th><td>'+fmt(modeled.roles.conflict)+'</td></tr>'+
+     '<tr><th>Unresolved</th><td>'+fmt(modeled.roles.unresolved)+'</td></tr>'+
+     '<tr><th>Cleared by modeled rules</th><td>'+fmt(modeled.roles.cleared)+'</td></tr>'+
+     '<tr><th>Geometric encounters</th><td>'+fmt(modeled.events)+'</td></tr></tbody></table>'
+    extra+='<p>A modeled conflict violates the applicable IFR or VFR rule for the occupied airspace class. Advisory, sequencing, no-obligation and modeled-compliant encounters are cleared. Unknown rules or airspace stay unresolved. Collision risk remains the 5 NM / 1,000 ft geometric screen.</p>'
+   }
    const counts=mode==='montecarlo'?modeled.distribution:modeled.counts
    extra+='<table><tbody>'+Object.entries(counts).map(([k,v])=>'<tr><th>'+clean(modeledNames[k]||k)+'</th><td>'+(typeof v==='object'?('median '+fmt(v.median)+' · '+fmt(v.min)+'–'+fmt(v.max)):fmt(v))+'</td></tr>').join('')+'</tbody></table>'
    if(mode!=='montecarlo')extra+='<details><summary>Historical to modeled transitions</summary><p>'+clean(JSON.stringify(transitionMatrix(cache.result[key],modeled)))+'</p></details>'
@@ -176,29 +193,45 @@ export function fleetConflicts(world,ui,jump){
   if(ui.page!=='conflicts')return
   if(!cache)return load()
   const key=$('alertSource').value
+  const mode=modeSelect?.value||'historical'
+  const kind=mode==='historical'?'all':(kindSelect?.value||'open')
   const query=$('alertQuery').value.toUpperCase().trim(),type=$('alertType').value
-  const hits=cache[key].filter(e=>
-   (!group.value||(group.value==='fixed')===e.ids.every(i=>!!flights[i].fleet.reason))&&(!type||type===(e.ids.some(i=>sample(flights[i][key],e.t)?.[3]<10000)?'low':'high'))&&
-   e.ids.some(i=>flights[i].search.includes(query)))
+  const modeled=mode==='historical'?null:modeledList(key,mode)
+  const hits=[]
+  cache[key].forEach((e,i)=>{
+   if(group.value&&(group.value==='fixed')!==e.ids.every(id=>!!flights[id].fleet.reason))return
+   if(type&&type!==(e.ids.some(id=>sample(flights[id][key],e.t)?.[3]<10000)?'low':'high'))return
+   if(!e.ids.some(id=>flights[id].search.includes(query)))return
+   if(modeled&&!listed(modeled.rows[i].classification,kind))return
+   hits.push({e,i})
+  })
   const pages=Math.max(1,Math.ceil(hits.length/50))
   page=Math.min(page,pages-1)
   const rows=hits.slice(page*50,page*50+50)
-  $('alertRows').innerHTML=rows.map(e=>{
-   const shown=modeledOf(e,key)
-   return '<tr><td><button>'+clock(e.t)+'</button></td><td>'+e.ids.map(i=>clean(flights[i].call)).join(' / ')+
+  $('alertRows').innerHTML=rows.map(({e,i})=>{
+   const shown=modeledOf(e,key,i)
+   return '<tr><td><button>'+clock(e.t)+'</button></td><td>'+e.ids.map(id=>clean(flights[id].call)).join(' / ')+
    '</td><td>'+badge(shown)+'</td><td>'+e.horizontal.toFixed(2)+'</td><td>'+fmt(e.verticalFt)+'</td><td>'+fmt(e.duration)+'</td></tr>'
   }).join('')||
-    '<tr><td colspan="6" class="empty">No matches. Change the altitude or callsign filter.</td></tr>'
-  $('alertRows').onclick=e=>{
-   const event=rows[e.target.closest('tr')?.sectionRowIndex]
-   if(event)jump(event,key)
+    '<tr><td colspan="6" class="empty">No matches. Change the conflict definition, altitude or callsign filter.</td></tr>'
+  $('alertRows').onclick=ev=>{
+   const hit=rows[ev.target.closest('tr')?.sectionRowIndex]
+   if(hit)jump(hit.e,key)
   }
   $('alertRows').closest('.tableWrap').scrollTop=0
-  put($('alertCount'),fmt(hits.length)+' episodes')
+  const geometric=cache[key].length
+  const label=mode==='historical'?fmt(hits.length)+' episodes':
+   kind==='all'?fmt(hits.length)+' geometric encounters':
+   kind==='conflict'?fmt(hits.length)+' modeled conflicts':
+   kind==='unresolved'?fmt(hits.length)+' unresolved':
+   kind==='cleared'?fmt(hits.length)+' cleared by modeled rules':
+   fmt(hits.length)+' conflicts and unresolved'
+  put($('alertCount'),label+(mode==='historical'?'':' · '+fmt(geometric)+' geometric'))
   put($('alertPage'),(page+1)+' / '+pages)
   $('alertPrev').disabled=!page;$('alertNext').disabled=page+1>=pages
+  $('alerts').querySelector('.pager').firstChild.textContent=mode==='historical'?'Continuous episodes':'Rule-based '+kind
  }
- for(const id of ['alertSource','alertType','alertQuery','pairGroup','evalMode'])$(id).oninput=()=>{page=0;showReport();list()}
+ for(const id of ['alertSource','alertType','alertQuery','pairGroup','evalMode','alertKind'])if($(id))$(id).oninput=()=>{page=0;showReport();list()}
  $('alertPrev').onclick=()=>{page--;list()}
  $('alertNext').onclick=()=>{page++;list()}
  return {list,update}
