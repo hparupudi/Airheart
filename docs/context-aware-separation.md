@@ -10,7 +10,7 @@ Research simulator only. These screens cannot establish actual ATC performance o
 | Inferred simulation | Persistent priors from type, callsign, altitude and route | Shared `evaluate()` | Simulated |
 | Monte Carlo | Seeded persistent draws for UNKNOWN flights | Distribution across seeds 13, 29, 47, 61, 83 | Simulated |
 
-Historical Conflicts and Analytics counts stay on the verified engine. Switching evaluation mode does not rewrite those counts. No-obligation and unknown cases are never reported as verified compliant. Collision risk remains the common 5 NM / 1,000 ft geometric screen.
+Historical Conflicts and Analytics counts stay on the verified engine. In inferred and Monte Carlo modes, Conflicts uses the applicable IFR or VFR rule for the occupied airspace class. A modeled conflict is a `MODELED_SHORTFALL`. Advisory, sequencing, no-obligation and modeled-compliant encounters are cleared from the default list. Unknown rules, unknown airspace and unsupported tracks stay unresolved and remain listed. No-obligation and unknown cases are never reported as verified compliant. Collision risk remains the common 5 NM / 1,000 ft geometric screen.
 
 ## Inference assumptions
 
@@ -63,6 +63,23 @@ The solver still uses the conservative planning buffer in `guard.js`. After a ca
 - `tests/lab.test.js` still needs archived `public/data/nasr.json`, which is not packaged.
 - Modeled compliant counts are not a real-world safety improvement.
 
+## Conflict definition
+
+The geometric scan still finds every airborne pair inside 5 NM and 1,000 ft. That envelope is wide enough to capture Class B 1.5 NM / 500 ft and Class C 500 ft cases. After the scan, inferred and Monte Carlo modes apply the service matrix:
+
+| Pair and airspace | Modeled result | Default Conflicts list |
+| --- | --- | --- |
+| IFR–IFR in controlled airspace, inside the applicable minimum | Modeled shortfall | Conflict |
+| Class B VFR or mixed, inside 7-9-4 criteria | Modeled shortfall | Conflict |
+| Class C mixed, target resolution unverified and inside 500 ft | Indeterminate | Unresolved |
+| Class D/E IFR–VFR | Advisory | Cleared |
+| Class C/D VFR–VFR | Sequencing | Cleared |
+| VFR–VFR in Class E or G | No obligation | Cleared |
+| Pair outside the modeled minimum | Modeled compliant | Cleared |
+| Unknown rule, unknown airspace, mixed classes, unknown wake/RVSM, or unsupported track | Indeterminate or insufficient | Unresolved |
+
+Missing Class E/G polygons below 14,500 ft stay UNKNOWN, so those VFR pairs remain unresolved. Historical mode still lists every geometric episode.
+
 ## November 13 baseline versus upgraded classification
 
 Same tracks, common continuous screen, 30 s gap limit, no evidence records. Hashes match `docs/baseline-separation.json` (`region` `352ef9c0…`, `fleet` `cc481036…`). Historical `assess()` counts are unchanged.
@@ -87,6 +104,13 @@ Monte Carlo, seeds 13, 29, 47, 61 and 83. Values are min / median / max, not a s
 | Combined plan | 1 / 3 / 3 | 115 / 125 / 145 | 3,961 / 3,993 / 4,016 | 9,687 |
 
 Historical-to-inferred transitions keep every insufficient-telemetry event in that class. ADS-B indeterminate events move to 15,191 indeterminate, 178 advisory, 69 sequencing, 6 modeled shortfall and 181 modeled compliant. Combined-plan indeterminate events move to 4,255 indeterminate, 102 advisory, 69 sequencing and 52 modeled compliant.
+
+Rule-based Conflicts counts on the same inferred overlay. Unresolved includes indeterminate and insufficient telemetry. Cleared includes advisory, sequencing and modeled compliant.
+
+| Side | Modeled conflicts | Unresolved | Cleared | Geometric encounters |
+| --- | ---: | ---: | ---: | ---: |
+| ADS-B | 6 | 17,057 | 428 | 17,491 |
+| Combined plan | 0 | 13,942 | 223 | 14,165 |
 
 The upgraded scan took about 120–180 s locally. Inferred overlay was under 1 s per side after the scan; five Monte Carlo seeds were under 3 s per side. Recording origin METAR at path start did not change inferred or Monte Carlo counts. Solver resolution was not re-benchmarked as a matched intervention study. `check-plan.js` still applies the conservative `guard.js` buffer, then rejects a remaining modeled shortfall.
 

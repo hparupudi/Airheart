@@ -4,7 +4,7 @@ import {comparison} from './comparison.js'
 import {title} from './fleet-review-view.js'
 import {classes} from './separation.js'
 import {rules} from './separation-rules.js'
-import {classifyEvent} from './modes.js'
+import {classifyEvent,conflictRole} from './modes.js'
 const names=['Compliant','Suspected','Indeterminate','Insufficient data','Confirmed']
 export const modeledNames={MODELED_SHORTFALL:'Modeled shortfall',MODELED_COMPLIANT:'Modeled compliant',NO_OBLIGATION:'No obligation',SEQUENCING:'Sequencing',ADVISORY:'Advisory',INDETERMINATE:'Indeterminate',INSUFFICIENT_TELEMETRY:'Insufficient data'}
 const fmt=(n,d=1)=>n==null?'—':n.toLocaleString('en-US',{maximumFractionDigits:d})
@@ -36,8 +36,13 @@ function modeledBlock(e,side,world){
  const modeled=classifyEvent(e,world,side,mode,13)
  const rules=(modeled.flightRules||[]).map((r,i)=>clean((e.callsigns[i]||'')+' · '+(r.rule||'UNKNOWN')+' · '+(r.provenance||'unknown')+(r.confidence!=null?' · score '+r.confidence.toFixed(2)+' uncalibrated':'')))
  const space=modeled.airspace
+ const role=conflictRole(modeled.classification)
+ const roleText=role==='conflict'?'Modeled conflict under the applicable IFR/VFR and airspace rule':
+  role==='cleared'?'Cleared by the applicable modeled rule; collision risk stays separate':
+  'Unresolved; missing rule or airspace evidence does not clear the encounter'
  return '<h3>Modeled context · '+clean(mode)+'</h3>'+
   '<p>'+clean(modeled.classification)+' · '+clean(modeled.explanation||'')+'</p>'+
+  '<p>'+roleText+'.</p>'+
   '<p>Simulated result. Historical assessment remains '+clean(e.assessment.classification)+'.</p>'+
   rules.map(s=>'<p>'+s+'</p>').join('')+
   (space?'<p>Airspace '+clean(space.a.class)+' / '+clean(space.b.class)+' · '+clean(space.reason)+'</p>':'')+

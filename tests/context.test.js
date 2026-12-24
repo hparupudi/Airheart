@@ -8,7 +8,7 @@ import {service,pairKind,classBCriteria,propulsion} from '../public/ztl/services
 import {evaluate} from '../public/ztl/evaluate.js'
 import {reportAt,vfrAirportEligible,parseMetar,useMetar,flightWeather} from '../public/ztl/weather.js'
 import {surveillance,verticalNeed,visualNeed,proceduralNeed} from '../public/ztl/surveillance.js'
-import {assignment,monteCarlo,overlay} from '../public/ztl/modes.js'
+import {assignment,monteCarlo,overlay,conflictRole,listed} from '../public/ztl/modes.js'
 import {useAtlantaAirspace} from '../public/ztl/geography.js'
 import {gunzipSync} from 'node:zlib'
 
@@ -169,4 +169,46 @@ test('Monte Carlo overlay reports a distribution rather than a best run',()=>{
  assert.equal(mc.runs.length,3)
  assert.ok(mc.distribution)
  assert.match(mc.note,/best run/)
+})
+test('inferred conflicts follow IFR/VFR and airspace class; unknown stays unresolved',()=>{
+ assert.equal(conflictRole('MODELED_SHORTFALL'),'conflict')
+ assert.equal(conflictRole('INDETERMINATE'),'unresolved')
+ assert.equal(conflictRole('INSUFFICIENT_TELEMETRY'),'unresolved')
+ assert.equal(conflictRole('ADVISORY'),'cleared')
+ assert.equal(conflictRole('SEQUENCING'),'cleared')
+ assert.equal(conflictRole('NO_OBLIGATION'),'cleared')
+ assert.equal(conflictRole('MODELED_COMPLIANT'),'cleared')
+ assert.equal(listed('ADVISORY','open'),false)
+ assert.equal(listed('MODELED_SHORTFALL','open'),true)
+ assert.equal(listed('INDETERMINATE','open'),true)
+ const ifr={rule:'IFR',provenance:'inferred'}
+ const vfr={rule:'VFR',provenance:'inferred'}
+ const a={id:0,call:'DAL1',type:'B738',lat:33.64,lon:-84.42,baro:8000,quality:{valid:true}}
+ const b={id:1,call:'N123AB',type:'C172',lat:33.641,lon:-84.42,baro:8200,quality:{valid:true}}
+ const classB=evaluate({mode:'inferred',a,b,nm:1.2,ft:200,t:44000,ruleA:ifr,ruleB:vfr})
+ assert.equal(classB.airspace.controlling,'B')
+ assert.equal(classB.classification,'MODELED_SHORTFALL')
+ assert.equal(conflictRole(classB.classification),'conflict')
+ const dA={...a,call:'N11AA',type:'C172',lat:33.875,lon:-84.302,baro:1800}
+ const dB={...b,call:'N22BB',type:'C152',lat:33.876,lon:-84.302,baro:1900}
+ const classD=evaluate({mode:'inferred',a:dA,b:dB,nm:0.4,ft:100,t:44000,ruleA:vfr,ruleB:vfr})
+ assert.equal(classD.airspace.controlling,'D')
+ assert.equal(classD.classification,'SEQUENCING')
+ assert.equal(conflictRole(classD.classification),'cleared')
+ const mixedD=evaluate({mode:'inferred',a:{...dA,type:'B738'},b:dB,nm:0.4,ft:100,t:44000,ruleA:ifr,ruleB:vfr})
+ assert.equal(mixedD.classification,'ADVISORY')
+ assert.equal(conflictRole(mixedD.classification),'cleared')
+ const unknown=evaluate({mode:'inferred',a:{...dA,lat:34.5,lon:-84.0,baro:3000},b:{...dB,lat:34.51,lon:-84.0,baro:3100},
+  nm:0.4,ft:100,t:44000,ruleA:vfr,ruleB:vfr})
+ assert.equal(unknown.classification,'INDETERMINATE')
+ assert.equal(conflictRole(unknown.classification),'unresolved')
+ const highA={...dA,baro:16000,lat:34.5,lon:-84},highB={...dB,baro:16000,lat:34.51,lon:-84}
+ const none=evaluate({mode:'inferred',a:highA,b:highB,nm:2,ft:200,t:1000,ruleA:vfr,ruleB:vfr})
+ assert.equal(none.classification,'NO_OBLIGATION')
+ assert.equal(conflictRole(none.classification),'cleared')
+ const ifrPair=evaluate({mode:'inferred',a:{...a,baro:20000,lat:34.5,lon:-84},b:{...b,type:'A320',baro:20200,lat:34.51,lon:-84},
+  nm:2,ft:200,t:1000,ruleA:ifr,ruleB:ifr})
+ assert.equal(ifrPair.airspace.controlling,'A')
+ assert.equal(ifrPair.classification,'INDETERMINATE')
+ assert.equal(conflictRole(ifrPair.classification),'unresolved')
 })

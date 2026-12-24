@@ -35,11 +35,28 @@ export function classifyEvent(event,world,key,mode,seed=13){
   error:event.uncertainty||{nm:0,ft:0},ruleA:rules[pair[0].id],ruleB:rules[pair[1].id]})
  return {...result,event}
 }
+const cleared=new Set(['ADVISORY','SEQUENCING','NO_OBLIGATION','MODELED_COMPLIANT'])
+export function conflictRole(classification){
+ if(classification==='MODELED_SHORTFALL')return 'conflict'
+ if(cleared.has(classification))return 'cleared'
+ return 'unresolved'
+}
+export function listed(classification,kind='open'){
+ if(!kind||kind==='all')return true
+ const role=conflictRole(classification)
+ if(kind==='open')return role!=='cleared'
+ return role===kind
+}
+export function roleCounts(counts={}){
+ const roles={conflict:0,unresolved:0,cleared:0}
+ for(const [classification,n] of Object.entries(counts))roles[conflictRole(classification)]+=n
+ return roles
+}
 export function overlay(report,world,key,mode,seed=13){
- const rows=report.events.map(e=>classifyEvent(e,world,key,mode,seed))
+ const rows=(report.events||[]).map(e=>classifyEvent(e,world,key,mode,seed))
  const counts={}
  for(const row of rows)counts[row.classification]=(counts[row.classification]||0)+1
- return {mode,seed,simulated:mode!=='historical',counts,events:rows.length,rows}
+ return {mode,seed,simulated:mode!=='historical',counts,roles:roleCounts(counts),events:rows.length,rows}
 }
 export function monteCarlo(report,world,key,{seeds=[13,29,47,61,83],}={}){
  const runs=seeds.map(seed=>overlay(report,world,key,'montecarlo',seed))
