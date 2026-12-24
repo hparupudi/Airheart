@@ -468,6 +468,9 @@ dialog details{margin-block:14px}
 .assessment[data-status="INSUFFICIENT_TELEMETRY"]{color:var(--mute)}
 .assessment[data-status="SUSPECTED_VIOLATION"]{color:var(--amber)}
 .assessment[data-status="CONFIRMED_VIOLATION"]{color:var(--error)}
+.assessment[data-status="MODELED_SHORTFALL"]{color:var(--amber)}
+.assessment[data-status="NO_OBLIGATION"],.assessment[data-status="ADVISORY"],.assessment[data-status="SEQUENCING"]{color:var(--mute)}
+.assessment[data-status="MODELED_COMPLIANT"]{color:var(--green)}
 #openAssessment{display:block;margin-top:6px}
 #separationDialog{width:min(630px,94vw);max-height:85vh;overflow:auto}
 #sepBody{overflow-wrap:anywhere}

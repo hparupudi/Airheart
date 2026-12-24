@@ -1,0 +1,154 @@
+{
+  "capturedAt": "2026-12-24T04:05:08.656Z",
+  "engine": "unmodified",
+  "date": "2026-11-13",
+  "segments": 13292,
+  "aircraft": 5657,
+  "configuration": {
+    "scenario": "common",
+    "continuous": true,
+    "floor": "-Infinity",
+    "maxGap": 30,
+    "evidenceRecords": 0,
+    "note": "Historical classification uses verified evidence only. No separationEvidence rows are packaged."
+  },
+  "hashes": {
+    "region": "352ef9c09861e0b3244a49450cdef99797240dff7a5df377974ab7e8feb9fa54",
+    "cadence": "694ef2f254843feb2897982231ba4db6cc802b09431307b91bd4c366993023b0",
+    "paths0": "76254b4b55f9d639e46d74494b217e06d71d0dfc75af155b78313127963117f1",
+    "reports0": "7724d1c0d76ccf9f6dcb938f2dddb4b9e8ba07e9195d75204c916021a83ebb28",
+    "paths1": "7bc0f6b8a0497e29f89cfd41061bbab7d2139b87868370f84c61c6093f7a14f4",
+    "reports1": "2af07eca533506d7cabdb2e37d8d347d9ee842e9a781a09784ccdd4ee451c8f4",
+    "paths2": "0a7142e2fc09913591eaf54d3d68ed7c03785308e05894c1b55da5a485e68003",
+    "reports2": "964483a8192fc3856bde4e30fa5536140dd646d385fd31e0bb3158123f36ebc8",
+    "paths3": "091e896dd18e13341facf2d9192f97c8616590b054a3280c4c135beb107d4950",
+    "reports3": "6bf0da1216f71e0a88752d96a3ff32f5fa64419ccc63f36c73984cbc4f7a21b3",
+    "paths4": "f7b7b52557e907e5dad569a6ee5bd0330c19911e35a029cbeec4e274650ec156",
+    "reports4": "6a7b420bbee6b50afb6da55871ffd2b866693fe85c21a69e8ba6c0ea0047e04c",
+    "paths5": "cb063275969d46cdebae315c51c8980e87d028955fb4e606a2c8b093f2c24447",
+    "reports5": "99876853c105b7f9ef7f70cdbbd23d8e87b92dfa128f528c365015c6be90ee17",
+    "paths6": "53f111246dcc5f1372706f7a7a21c1be9f2664b32b7b095dbf4bc6396c653eb4",
+    "reports6": "09142b6d958e3d597767388f6c7d7a6858c498603fd8c4cd4958dd6f33ed1c59",
+    "paths7": "1c525979a9f367b2878fe6849d36c998da6b9292829bd1c5f30334fbb4e239b6",
+    "reports7": "02dfa1eecf32915371e6eb46a56c928d6de5468c5b19ec790c07836b97a4b36e",
+    "paths8": "b4925104d13376aa9d0edcf67f7b10162474331d23cc13fb1585fd35e1dc0f19",
+    "reports8": "011b9a3c72316a262dbd5b7b396eb0c7db4f1dd4e822fe6c0264c19b17c43de0",
+    "paths9": "afb3db7d983fe362e9115701ae3121552a194cb0690975d5f23a7bff3a89569f",
+    "reports9": "fe4cb7a6c986f0c72684a4384b4b0d43aac6e8b24186a52c66081ba6727649bf",
+    "paths10": "11a72b3fb1cd99d9ed77e9d2d113951049213f7f5fca8887836bfbd34d050e06",
+    "reports10": "b0aa6e4c98aa68aaa34cacc11515094d596e8c88fb6f865a4699e16fcb517ce2",
+    "paths11": "563b91d9587e7f38da8c6fddda2d0ce59ee1575a524cb5394accf62a21d17a36",
+    "reports11": "8a54d0ceafed39d508d3a16a98c5198b25587e7211bac0bd47f68014d355b267",
+    "paths12": "92e323e7d19159a48e0a2b3bdcb21a2c32a61264f8c1aac30006763fc49d22c7",
+    "reports12": "b2b6478daff2a23ac82d3b7268548d63aab82d682419d827c44fc8bb0be20e08",
+    "paths13": "bff52fdaf979ed4259017bddf9c315b703de241f5e21a156f850aa0acb0d972d",
+    "reports13": "0502181e54b1318e679f61e49d25f6b53fc7e6de8c0b4b30b7b9e30c398c6a74",
+    "paths14": "f60d8d55a668796ff3ab68538ae0c13a7953e70326aaef1c4bcba89093d2b1a1",
+    "reports14": "056434f66604037cafa99cca9983386e1226d574a6859d0102bb90a541373ed5",
+    "paths15": "a0940eb4a99501d4336278a7c8d815647f61a50b9a45493251125180a2d5cffd",
+    "reports15": "f66039bfae4daf464548ab23eeeae48931ab3dbd20095b2c8710705f61cf7c13",
+    "paths16": "ba6c8a1621b4a5c3bd75f45bc689e1d396d565c918b7d81bedf8909d4b585f05",
+    "reports16": "fe5503f83ff01d742031d79e85386c5e1440ee8b280228842d869fb3afa0c5ee",
+    "paths17": "7394a9197eb413dd158eb1183dbc911d8a1cb42944aa60c505247f2a645412c4",
+    "reports17": "251845a811fe57b7f2af19a3e47eb19374e48196e21f1006ef4c826977a70b84",
+    "paths18": "aa7157f72abc9781ba45314a4499d93d0947f675c330fe56d83f6341e6c1183c",
+    "reports18": "c5ba1136ff9445bd1620493ed1fb38155f1f102aff9bb368bb0ae9bccc02ca1a",
+    "paths19": "0fc9e4b52cd80a7030fa90f8d04a04ed0c15094b23c602f38255e0958a319892",
+    "reports19": "3bf84cfc87f85dd94ff0d78bccd6d751a963c2964706dcb1d2fcbacb9f5e4be5",
+    "paths20": "e01ee488c92f2a1ca7c45f044bec66623d485fbea0959a323825695a08c02852",
+    "reports20": "980f1a51396fbc8befa888ab05b0dbe86cc0c864df4e4197838006b44e7e0754",
+    "paths21": "5655a0070129d7bc6790766466c8b76f28405192c737ed8f66ee70ff0cd0cf60",
+    "reports21": "bc43ed381960c7bcdaa0f7ed60c4032816edaad40acdf67237a5ac7951da64b9",
+    "paths22": "4a9b9a482765d8a9fefb1b0aab86c218d2da38711af11996732d4c7d1f5a4153",
+    "reports22": "8db234cd4debfe335d14c98e39860439ea36cfe8c72ccd666fd92d8b424bb899",
+    "paths23": "3066dd72f01a9fe1aa9e9ac8851d177916ec006fa4b52d3ceba94bf82802a921",
+    "reports23": "15e4665fc3d814c0e96bde9974f0687bb5733338d5049f3950cf6f049e1eb3fe",
+    "paths24": "e7311702549423914d19341617cee15f4ee249ebd3d00ba1ffb81bb5a1cd86f3",
+    "reports24": "ec1d2f6588487049cad10477373c45854831de9b013427f29569d52ff425f7fa",
+    "paths25": "6019ec3f0c72b542e0d9d0b8956c694dfacfdb10f8c769f26a5d6e8947fdc5dd",
+    "reports25": "790157acc2c48dcefdc81c8273b2420e1a70886d2475291a39a88db2169b8b80",
+    "paths26": "dc1e8edf281baec5907e0b9393d48b3af492bcd6355c56ff5787006a166f1717",
+    "reports26": "c355d741af6cef0f8e68bd5a39a27d345927df7fd4fdffe5243781fc076180a0",
+    "fleet": "cc4810368b81748466325a809da65baf77fdb51f82cd086bef837778cd8fac5a",
+    "schedule": "4f7542c2e21b65bdd452160d211435417905c90f45f61aef2cf05fec81f39ac5",
+    "coverage": "aa243c01508e92e83f3f9bf56b3839e51b530b97ba000e19c8bba5edb9d2ffb5"
+  },
+  "loadMs": 6660.691357,
+  "real": {
+    "key": "real",
+    "hours": 5655.3298055551195,
+    "raw": 17491,
+    "counts": {
+      "COMPLIANT": 0,
+      "SUSPECTED_VIOLATION": 0,
+      "INDETERMINATE": 15625,
+      "INSUFFICIENT_TELEMETRY": 1866,
+      "CONFIRMED_VIOLATION": 0
+    },
+    "rate": 3092.8346535720934,
+    "median": 39.27174677608127,
+    "duration": 1283181.3230861854,
+    "supported": 1230600.351398741,
+    "below": 0,
+    "shortfalls": 0,
+    "common": {
+      "inside": 10242,
+      "unsupported": 1866,
+      "marginal": 5383
+    },
+    "contexts": {
+      "Unknown service": 17491
+    },
+    "closest": [
+      0.008757660728388458,
+      21.01462445869419,
+      57096.60001454024
+    ],
+    "levels": [
+      16232,
+      1241,
+      18
+    ],
+    "scanMs": 20473.167024000002,
+    "classifyMs": 38713.556719
+  },
+  "sim": {
+    "key": "sim",
+    "hours": 5817.868453610314,
+    "raw": 14165,
+    "counts": {
+      "COMPLIANT": 0,
+      "SUSPECTED_VIOLATION": 0,
+      "INDETERMINATE": 4478,
+      "INSUFFICIENT_TELEMETRY": 9687,
+      "CONFIRMED_VIOLATION": 0
+    },
+    "rate": 2434.740508993431,
+    "median": 65.78246994051005,
+    "duration": 1218182.2719055775,
+    "supported": 579665.8967069578,
+    "below": 0,
+    "shortfalls": 0,
+    "common": {
+      "inside": 2802,
+      "unsupported": 9687,
+      "marginal": 1676
+    },
+    "contexts": {
+      "Unknown service": 14165
+    },
+    "closest": [
+      0.008757660728388458,
+      21.01462445869419,
+      57096.60001454024
+    ],
+    "levels": [
+      13605,
+      549,
+      11
+    ],
+    "scanMs": 21722.669943999994,
+    "classifyMs": 18578.395159000007
+  },
+  "totalMs": 106216.857056
+}
