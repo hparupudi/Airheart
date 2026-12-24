@@ -5,6 +5,7 @@ import {title} from './fleet-review-view.js'
 import {classes} from './separation.js'
 import {rules} from './separation-rules.js'
 import {classifyEvent,conflictRole} from './modes.js'
+import {wakeLines} from './wake-sim.js'
 const names=['Compliant','Suspected','Indeterminate','Insufficient data','Confirmed']
 export const modeledNames={MODELED_SHORTFALL:'Modeled shortfall',MODELED_COMPLIANT:'Modeled compliant',NO_OBLIGATION:'No obligation',SEQUENCING:'Sequencing',ADVISORY:'Advisory',INDETERMINATE:'Indeterminate',INSUFFICIENT_TELEMETRY:'Insufficient data'}
 const fmt=(n,d=1)=>n==null?'—':n.toLocaleString('en-US',{maximumFractionDigits:d})
@@ -47,7 +48,8 @@ function modeledBlock(e,side,world){
   rules.map(s=>'<p>'+s+'</p>').join('')+
   (space?'<p>Airspace '+clean(space.a.class)+' / '+clean(space.b.class)+' · '+clean(space.reason)+'</p>':'')+
   (modeled.service?'<p>Service '+clean(modeled.service.obligation)+' · '+clean(modeled.service.reason)+'</p>':'')+
-  (modeled.collisionRisk?'<p>Collision-risk screen '+clean(modeled.collisionRisk.screen)+' · '+(modeled.collisionRisk.inside?'inside':'outside or unavailable')+'</p>':'')
+  (modeled.collisionRisk?'<p>Collision-risk screen '+clean(modeled.collisionRisk.screen)+' · '+(modeled.collisionRisk.inside?'inside':'outside or unavailable')+'</p>':'')+
+  (modeled.wake?'<h3>Wake overlay</h3>'+wakeLines(modeled.wake).map(s=>'<p>'+clean(s)+'</p>').join(''):'')
 }
 function details(e,side,world){
  const a=e.assessment,sim=side==='sim',dialog=$('separationDialog')

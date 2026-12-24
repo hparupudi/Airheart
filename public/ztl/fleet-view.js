@@ -180,7 +180,7 @@ export function fleetConflicts(world,ui,jump){
      '<tr><th>Unresolved</th><td>'+fmt(modeled.roles.unresolved)+'</td></tr>'+
      '<tr><th>Cleared by modeled rules</th><td>'+fmt(modeled.roles.cleared)+'</td></tr>'+
      '<tr><th>Geometric encounters</th><td>'+fmt(modeled.events)+'</td></tr></tbody></table>'
-    extra+='<p>A modeled conflict violates the applicable IFR or VFR rule for the occupied airspace class. Advisory, sequencing, no-obligation and modeled-compliant encounters are cleared. Unknown rules or airspace stay unresolved. Collision risk remains the 5 NM / 1,000 ft geometric screen.</p>'
+    extra+='<p>A modeled conflict violates the applicable IFR or VFR rule for the occupied airspace class. Advisory, sequencing, no-obligation and modeled-compliant encounters are cleared. Unknown rules or airspace stay unresolved. Simulated wake uses type, track and relative altitude; it is not a verified facility assignment. Collision risk remains the 5 NM / 1,000 ft geometric screen.</p>'
    }
    const counts=mode==='montecarlo'?modeled.distribution:modeled.counts
    extra+='<table><tbody>'+Object.entries(counts).map(([k,v])=>'<tr><th>'+clean(modeledNames[k]||k)+'</th><td>'+(typeof v==='object'?('median '+fmt(v.median)+' · '+fmt(v.min)+'–'+fmt(v.max)):fmt(v))+'</td></tr>').join('')+'</tbody></table>'

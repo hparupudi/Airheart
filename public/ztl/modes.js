@@ -22,6 +22,7 @@ export function assignments(world,key,mode,seed=13){
 function plane(flight,key,t,rule){
  const p=sample(flight[key],t)
  return {id:flight.id,call:flight.call,type:flight.type,lat:p?.[1],lon:p?.[2],baro:p?.[3],alt:p?.[3],
+  speed:p?.[4],track:p?.[5],phase:flight.phase||null,runway:flight.runway||null,
   t,rules:rule.provenance==='verified'?rule.rule:null,flightRule:rule,rvsm:flight.rvsm||null,quality:{valid:!!p&&p[3]!=null}}
 }
 export function classifyEvent(event,world,key,mode,seed=13){
