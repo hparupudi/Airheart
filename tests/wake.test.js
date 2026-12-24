@@ -60,7 +60,8 @@ test('inferred IFR pair with usable wake geometry is no longer blocked by unknow
  assert.equal(missing.classification,'MODELED_SHORTFALL')
  assert.equal(missing.wake.leader.call,'DAL1')
  const noTrack=evaluate({mode:'inferred',a:{...lead,track:null},b:{...follow,track:null},nm:3.2,ft:200,t:44000,ruleA:ifr,ruleB:ifr})
- assert.equal(noTrack.classification,'INDETERMINATE')
+ assert.equal(noTrack.classification,'MODELED_SHORTFALL')
+ assert.equal(noTrack.wake.known,true)
 })
 
 test('historical evaluate ignores simulated wake',()=>{

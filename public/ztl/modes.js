@@ -19,21 +19,54 @@ export function assignments(world,key,mode,seed=13){
  if(!bag[id])bag[id]=world.flights.map(f=>assignment(f,key,mode,seed))
  return bag[id]
 }
+function nearest(path,t){
+ if(!path?.length)return null
+ let lo=0,hi=path.length-1
+ while(lo<hi){
+  const mid=(lo+hi)>>1
+  if(path[mid][0]<t)lo=mid+1
+  else hi=mid
+ }
+ const right=path[lo],left=path[Math.max(0,lo-1)]
+ return Math.abs(right[0]-t)<Math.abs(left[0]-t)?right:left
+}
+function filledSample(flight,key,t){
+ const path=flight[key]||flight.real||[]
+ let p=sample(path,t)
+ let filled=false
+ if(!p||!Number.isFinite(p[1])||!Number.isFinite(p[2])||p[3]==null){
+  const near=nearest(path,t)
+  if(near){
+   p=[t,p?.[1]??near[1],p?.[2]??near[2],p?.[3]??near[3],p?.[4]??near[4],p?.[5]??near[5]]
+   filled=true
+  }
+ }
+ if(p&&p[3]==null){
+  const alt=path.find(row=>row[3]!=null)
+  if(alt){p=[p[0],p[1],p[2],alt[3],p[4],p[5]];filled=true}
+ }
+ if(p&&!Number.isFinite(p[5])){
+  const tracked=path.find(row=>Number.isFinite(row[5]))
+  if(tracked){p=[p[0],p[1],p[2],p[3],p[4],tracked[5]];filled=true}
+ }
+ return {p,filled}
+}
 function plane(flight,key,t,rule){
- const p=sample(flight[key],t)
+ const {p,filled}=filledSample(flight,key,t)
  return {id:flight.id,call:flight.call,type:flight.type,lat:p?.[1],lon:p?.[2],baro:p?.[3],alt:p?.[3],
   speed:p?.[4],track:p?.[5],phase:flight.phase||null,runway:flight.runway||null,
-  t,rules:rule.provenance==='verified'?rule.rule:null,flightRule:rule,rvsm:flight.rvsm||null,quality:{valid:!!p&&p[3]!=null}}
+  t,rules:rule.provenance==='verified'?rule.rule:null,flightRule:rule,rvsm:flight.rvsm||null,
+  quality:{valid:!!p&&p[3]!=null},telemetryFilled:filled}
 }
 export function classifyEvent(event,world,key,mode,seed=13){
  if(mode==='historical')return {mode,classification:event.assessment.classification,simulated:false,event}
- if(event.assessment?.classification==='INSUFFICIENT_TELEMETRY'||event.issues?.length)
-  return {mode,classification:'INSUFFICIENT_TELEMETRY',simulated:true,explanation:'Unsupported track interval',event}
  const rules=assignments(world,key,mode,seed)
  const pair=event.ids.map(i=>world.flights[i])
- const ctx=pair.map((f,j)=>plane(f,key,event.t,rules[f.id]))
+ const ctx=pair.map(f=>plane(f,key,event.t,rules[f.id]))
  const result=evaluate({mode,a:ctx[0],b:ctx[1],nm:event.horizontal,ft:event.verticalFt,t:event.t,
   error:event.uncertainty||{nm:0,ft:0},ruleA:rules[pair[0].id],ruleB:rules[pair[1].id]})
+ if(ctx.some(c=>c.telemetryFilled)||event.assessment?.classification==='INSUFFICIENT_TELEMETRY'||event.issues?.length)
+  result.reasons=[...(result.reasons||[]),'Unsupported or gapped telemetry was filled from the nearest usable report']
  return {...result,event}
 }
 const cleared=new Set(['ADVISORY','SEQUENCING','NO_OBLIGATION','MODELED_COMPLIANT'])
