@@ -25,8 +25,13 @@ export function geography(f,p,airports={},config){
 // Only the dated regional replay opts in. Explicit scenarios and the compiled
 // archive's original validation have their own configuration.
 const atlantaTables=new WeakSet()
+let packagedAirports=null
 export function useAtlantaAirspace(airports){
  atlantaTables.add(airports)
+ packagedAirports=airports
+}
+export function packagedAirportTable(){
+ return packagedAirports
 }
 export function usesAtlanta(airports,config){
  return !config?.windows&&atlantaTables.has(airports)

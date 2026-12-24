@@ -1,6 +1,9 @@
 // Typed flight-rule context. Scores are uncalibrated research priors, not
 // validated probabilities. Verified historical evidence stays immutable.
+// Inferred assignments retrieve packaged FAA rule cards and always return
+// IFR or VFR. Historical mode does not use these assignments.
 import {category} from './coverage.js'
+import {retrieve,flightQuery} from './rule-rag.js'
 export const rules=['IFR','VFR','UNKNOWN']
 export const provenances=['verified','inferred','simulated','unknown']
 const airlineCall=/^[A-Z]{3}\d/
@@ -21,6 +24,7 @@ export function context(input={}){
  return {rule,confidence:Number.isFinite(input.confidence)?input.confidence:null,
   calibrated:false,provenance,at:input.at??null,until:input.until??null,
   reasons:[...(input.reasons||[])],features:{...(input.features||{})},
+  retrieved:[...(input.retrieved||[])],
   transitions:[...(input.transitions||[])],verified:input.verified===true}
 }
 export function features(flight,sample,extra={}){
@@ -31,6 +35,7 @@ export function features(flight,sample,extra={}){
  if(!call)missing.push('callsign')
  const alt=sample?.[3]
  if(!Number.isFinite(alt))missing.push('altitude')
+ const speed=sample?.[4]
  const origin=flight?.origin?.[0]&&flight.origin[0]!=='?'?flight.origin[0]:null
  const dest=flight?.dest?.[0]&&flight.dest[0]!=='?'?flight.dest[0]:null
  if(!origin)missing.push('origin')
@@ -41,49 +46,61 @@ export function features(flight,sample,extra={}){
  const military=extra.military||new Set()
  const group=type?category({...flight,type,origin:['AAA',''],dest:['BBB',''],call:call||'',hex:flight?.hex},military):null
  const local=!!(origin&&dest&&origin===dest)
- return {type,call,alt:Number.isFinite(alt)?alt:null,origin,dest,group,local,
-  squawk:extra.squawk??null,plan:extra.plan??null,weather:extra.weather??null,
+ return {type,call,alt:Number.isFinite(alt)?alt:null,speed:Number.isFinite(speed)?speed:null,
+  origin,dest,group,local,squawk:extra.squawk??null,plan:extra.plan??null,weather:extra.weather??null,
   military:extra.military?.has?.(flight?.hex)===true,missing}
 }
 function prior(feat){
  const reasons=[]
+ const retrieved=retrieve(flightQuery(feat),{topic:'flight-rule'})
+ let ifr=0,vfr=0
  if(feat.alt!=null&&feat.alt>=18000&&feat.alt<=60000){
-  reasons.push('Ordinary Class A operations require IFR')
-  return {rule:'IFR',confidence:0.99,reasons}
+  ifr+=8;reasons.push('Ordinary Class A operations require IFR')
  }
- if(feat.plan==='IFR'||feat.plan==='VFR'){
-  reasons.push('Filed flight-plan rule')
-  return {rule:feat.plan,confidence:0.95,reasons}
- }
+ if(feat.plan==='IFR'){ifr+=6;reasons.push('Filed flight-plan rule')}
+ if(feat.plan==='VFR'){vfr+=6;reasons.push('Filed flight-plan rule')}
  if(feat.group==='airliner'||feat.group==='cargo'||airlineCall.test(feat.call||'')){
+  ifr+=6
   reasons.push(feat.group==='cargo'?'Cargo callsign prior':'Scheduled airline/cargo type or callsign prior')
-  return {rule:'IFR',confidence:0.93,reasons}
- }
- if(feat.squawk==='1200')reasons.push('Squawk 1200 is evidence of VFR, not proof')
- else if(feat.squawk)reasons.push('Discrete transponder code does not establish IFR')
- if(feat.group==='light'||feat.group==='rotor'||nNumber.test(feat.call||'')){
-  const low=feat.alt!=null&&feat.alt<10000
-  if(feat.local&&low){
-   reasons.push('Light or rotor aircraft on a same-airport leg below 10,000 ft')
-   return {rule:'VFR',confidence:feat.squawk==='1200'?0.78:0.7,reasons}
-  }
-  if(feat.alt!=null&&feat.alt>=18000){
-   reasons.push('High-altitude GA still requires Class A IFR')
-   return {rule:'IFR',confidence:0.9,reasons}
-  }
-  reasons.push('GA or helicopter evidence is insufficient for a firm rule')
-  return {rule:'UNKNOWN',confidence:0.45,reasons}
  }
  if(feat.group==='jet'){
-  if(feat.alt!=null&&feat.alt>=18000){
-   reasons.push('Business jet in Class A')
-   return {rule:'IFR',confidence:0.95,reasons}
-  }
-  reasons.push('Business jet may operate IFR or VFR; altitude and plan are incomplete')
-  return {rule:feat.alt!=null&&feat.alt>=12000?'IFR':'UNKNOWN',confidence:feat.alt>=12000?0.72:0.4,reasons}
+  ifr+=5;reasons.push('Business jet operations are modeled as IFR')
  }
- reasons.push('Insufficient features for flight-rule assignment')
- return {rule:'UNKNOWN',confidence:0.3,reasons}
+ if(feat.squawk==='1200'){
+  vfr+=1.5;reasons.push('Squawk 1200 is evidence of VFR, not proof')
+ }else if(feat.squawk)reasons.push('Discrete transponder code does not establish IFR')
+ if(feat.group==='light'||feat.group==='rotor'||nNumber.test(feat.call||'')){
+  vfr+=2
+  if(feat.group==='rotor'){vfr+=2;reasons.push('Helicopter operations are modeled as VFR unless Class A or a filed IFR plan applies')}
+  if(feat.local&&feat.alt!=null&&feat.alt<10000){
+   vfr+=3;reasons.push('Light or rotor aircraft on a same-airport leg below 10,000 ft')
+  }else if(feat.alt!=null&&feat.alt<10000){
+   vfr+=2;reasons.push('Light or N-number flight below 10,000 ft without an IFR plan')
+  }else if(feat.alt!=null&&feat.alt<18000){
+   if(feat.speed!=null&&feat.speed>=220){
+    ifr+=2;reasons.push('Higher-speed GA below Class A is modeled as IFR')
+   }else{
+    vfr+=1.5;reasons.push('GA below 18,000 ft without an IFR plan is modeled as VFR')
+   }
+  }
+ }
+ if(feat.military){ifr+=1;reasons.push('Military flag is weak IFR evidence in this model')}
+ if(!feat.group||feat.group==='other'){
+  if(feat.alt!=null&&feat.alt>=10000||feat.speed!=null&&feat.speed>=250){
+   ifr+=2;reasons.push('Unknown type with high altitude or speed is modeled as IFR')
+  }else{
+   vfr+=1.5;reasons.push('Unknown type at low altitude or speed is modeled as VFR')
+  }
+ }
+ if(ifr===0&&vfr===0){
+  if(feat.alt!=null&&feat.alt>=10000){ifr+=1;reasons.push('No stronger VFR evidence; modeled as IFR')}
+  else{vfr+=1;reasons.push('No stronger IFR evidence; modeled as VFR')}
+ }
+ const rule=ifr>vfr||ifr===vfr&&(feat.alt>=10000||feat.group==='jet'||feat.group==='airliner')?'IFR':'VFR'
+ const margin=Math.abs(ifr-vfr)
+ const confidence=Math.min(0.99,0.56+margin*0.07)
+ if(retrieved.length)reasons.push('Retrieved '+retrieved.map(card=>card.id).join(', '))
+ return {rule,confidence,reasons,retrieved}
 }
 export function infer(flight,sample,extra={}){
  if(extra.verified?.rule&&['IFR','VFR'].includes(extra.verified.rule)){
@@ -93,8 +110,8 @@ export function infer(flight,sample,extra={}){
  }
  const feat=features(flight,sample,extra)
  const guess=prior(feat)
- return context({rule:guess.rule,confidence:guess.confidence,provenance:guess.rule==='UNKNOWN'?'unknown':'inferred',
-  reasons:guess.reasons,features:feat,at:sample?.[0]??null})
+ return context({rule:guess.rule,confidence:guess.confidence,provenance:'inferred',
+  reasons:guess.reasons,features:feat,retrieved:guess.retrieved,at:sample?.[0]??null})
 }
 export function persist(flight,path,extra={}){
  const samples=(path||[]).filter(p=>p&&p[3]!=null)
@@ -105,11 +122,10 @@ export function persist(flight,path,extra={}){
  let rule=start.rule,reasons=[...start.reasons],confidence=start.confidence
  if(airline){rule='IFR';reasons.push('Airline and cargo flights remain IFR from departure to arrival in this model');confidence=Math.max(confidence||0,0.93)}
  if(inClassA&&rule==='VFR'){
-  reasons.push('Observed Class A occupancy conflicts with a VFR assignment; pickup is not inferred from the track')
-  return context({rule:'UNKNOWN',confidence:0.35,provenance:'unknown',reasons,features:start.features,
-   at:path?.[0]?.[0]??null,until:path?.at(-1)?.[0]??null,transitions:[]})
+  rule='IFR';confidence=0.9
+  reasons.push('Observed Class A occupancy is modeled as IFR; pickup is not inferred as a historical clearance')
  }
- if(inClassA&&rule==='UNKNOWN'){
+ if(inClassA&&rule!=='IFR'){
   rule='IFR';confidence=0.9;reasons.push('Class A occupancy requires IFR for ordinary operations')
  }
  const transitions=[]
@@ -121,8 +137,8 @@ export function persist(flight,path,extra={}){
    reasons.push(next.event.reason)
   }else transitions.push({...event,accepted:false,reason:next.reason})
  }
- return context({rule,confidence,provenance:rule==='UNKNOWN'?'unknown':start.provenance==='verified'?'verified':'inferred',
-  reasons,features:start.features,at:path?.[0]?.[0]??null,until:path?.at(-1)?.[0]??null,transitions,
+ return context({rule,confidence,provenance:start.provenance==='verified'?'verified':'inferred',
+  reasons,features:start.features,retrieved:start.retrieved,at:path?.[0]?.[0]??null,until:path?.at(-1)?.[0]??null,transitions,
   peakAlt:peak?.[3]??null})
 }
 export function applyTransition(state,event){
@@ -144,10 +160,11 @@ export function applyTransition(state,event){
 }
 export function samplePersistent(flight,path,extra={},seed=13){
  const base=persist(flight,path,extra)
- if(base.rule!=='UNKNOWN')return {...base,sample:'map'}
+ if(base.provenance==='verified'||(base.confidence??0)>=0.75)return {...base,sample:'map'}
  const draw=rng(hashId(flight?.hex||flight?.id||flight?.call,seed))()
  const light=base.features.group==='light'||base.features.group==='rotor'
- const rule=light?(draw<0.62?'VFR':'IFR'):(draw<0.55?'IFR':'VFR')
+ const favor=base.rule==='VFR'?(light?0.62:0.55):(light?0.38:0.45)
+ const rule=draw<favor?base.rule:(base.rule==='VFR'?'IFR':'VFR')
  return context({...base,rule,confidence:null,provenance:'simulated',
-  reasons:[...base.reasons,'Monte Carlo draw from uncalibrated prior; persistent for the flight'],sample:draw})
+  reasons:[...base.reasons,'Monte Carlo draw from the inferred prior; persistent for the flight'],sample:draw})
 }

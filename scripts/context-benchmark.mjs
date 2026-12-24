@@ -71,7 +71,7 @@ const result={
  segments:flights.length,
  aircraft:new Set(flights.map(f=>f.hex)).size,
  hashes,
- note:'Historical counts use verified evidence only. Inferred and Monte Carlo results are simulated. No-obligation is not verified compliant. Missing Class E/G polygons remain UNKNOWN.',
+ note:'Historical counts use verified evidence only. Inferred and Monte Carlo results are simulated. No-obligation is not verified compliant. Inferred flights receive IFR or VFR; unpublished Class E/G below 14,500 ft is modeled.',
  real,sim,totalMs:performance.now()-t0
 }
 writeFileSync(out+'/upgraded.json',JSON.stringify(result,null,2)+'\n')

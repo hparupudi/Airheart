@@ -99,7 +99,9 @@ export function inspector({showOperation,now,read,estimate,estimates,showMap,rep
   const space=pos?lookup(pos):null
   const transitions=rule.transitions?.length?rule.transitions.map(e=>(e.accepted?'':'rejected ')+(e.reason||e.type)).join('; '):'No modeled IFR pickup or cancellation'
   put($('ruleContext'),(rule.rule+' · '+rule.provenance+(rule.confidence!=null?' · score '+rule.confidence.toFixed(2)+' uncalibrated':'')+
-   (space?' · Class '+space.class:'')+' · modeled from type, callsign, altitude and route; not a verified clearance'+
+   (space?' · Class '+space.class+(space.coverage==='modeled'?' modeled':''):'')+
+   ' · retrieved FAA rule cards from type, callsign, altitude and route; not a verified clearance'+
+   (rule.retrieved?.length?' · '+rule.retrieved.map(card=>card.id).join(', '):'')+
    (rule.features?.weather?' · airport METAR recorded; en-route VMC unknown':' · weather missing')+' · '+transitions))
   const cursor=$('cursor')
   if(cursor){

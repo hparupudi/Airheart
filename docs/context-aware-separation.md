@@ -8,15 +8,16 @@ Research simulator only. These screens cannot establish actual ATC performance o
 | --- | --- | --- | --- |
 | Historical evidence | Verified records only | Existing `assess()` | Historical |
 | Inferred simulation | Persistent priors from type, callsign, altitude and route | Shared `evaluate()` | Simulated |
-| Monte Carlo | Seeded persistent draws for UNKNOWN flights | Distribution across seeds 13, 29, 47, 61, 83 | Simulated |
+| Monte Carlo | Seeded persistent draws for low-confidence inferred flights | Distribution across seeds 13, 29, 47, 61, 83 | Simulated |
 
-Historical Conflicts and Analytics counts stay on the verified engine. In inferred and Monte Carlo modes, Conflicts uses the applicable IFR or VFR rule for the occupied airspace class. A modeled conflict is a `MODELED_SHORTFALL`. Advisory, sequencing, no-obligation and modeled-compliant encounters are cleared from the default list. Unknown rules, unknown airspace and unsupported tracks stay unresolved and remain listed. No-obligation and unknown cases are never reported as verified compliant. Collision risk remains the common 5 NM / 1,000 ft geometric screen.
+Historical Conflicts and Analytics counts stay on the verified engine. In inferred and Monte Carlo modes, Conflicts uses the applicable IFR or VFR rule for the occupied airspace class. A modeled conflict is a `MODELED_SHORTFALL`. Advisory, sequencing, no-obligation and modeled-compliant encounters are cleared from the default list. Unsupported tracks stay unresolved and remain listed. No-obligation cases are never reported as verified compliant. Collision risk remains the common 5 NM / 1,000 ft geometric screen.
 
 ## Inference assumptions
 
-- Scheduled airline and cargo types or three-letter callsigns default to IFR and stay IFR unless a verified record says otherwise.
-- Ordinary Class A occupancy requires IFR. A VFR prior that later occupies Class A becomes UNKNOWN; pickup is not inferred from the track.
-- Local light or rotor flights below 10,000 ft may be inferred VFR. Other GA and helicopters stay UNKNOWN when evidence is thin.
+- Inferred mode retrieves packaged FAA rule cards in `rule-rag.js` and scores IFR against VFR. A hosted LLM is not called: the replay is offline, paid provider calls need consent, and assignments must stay reproducible.
+- Every inferred flight receives IFR or VFR. Scheduled airline and cargo types or three-letter callsigns default to IFR and stay IFR unless a verified record says otherwise. Business jets are modeled as IFR.
+- Ordinary Class A occupancy requires IFR. A flight that occupies Class A is modeled as IFR; pickup is not inferred as a historical clearance.
+- Local light or rotor flights below 10,000 ft are inferred VFR. Other GA below 18,000 ft without an IFR plan is modeled as VFR unless speed is at least 220 kt.
 - Squawk 1200 is evidence, not proof. Discrete codes do not establish IFR. The November 13 archive has no squawk, filed plan or labeled flight-rule data, so those features stay missing.
 - Scores are uncalibrated research priors. They are not validated probabilities.
 - Airport METAR coverage is nine stations. The origin report at path start is recorded when present. A report can screen local visibility and ceiling. It cannot change the inferred rule, establish en-route VMC or authorize IFR cancellation.
@@ -24,7 +25,7 @@ Historical Conflicts and Analytics counts stay on the verified engine. In inferr
 
 ## Airspace and services
 
-Published Class B, C and D polygons are used with the replay hours already in `geography.js`. Class A is 18,000 ft MSL through FL600. The national Class E default is 14,500–18,000 ft MSL and above FL600. Below 14,500 ft, outside published B/C/D, the lookup returns UNKNOWN. Missing polygons are not Class G. Class F is not applicable. Terrain is unavailable, so AGL floors stay unknown.
+Published Class B, C and D polygons are used with the replay hours already in `geography.js`. Class A is 18,000 ft MSL through FL600. The national Class E default is 14,500–18,000 ft MSL and above FL600. Below 14,500 ft, outside published B/C/D, inferred lookup assigns a modeled Class E or G from AIM default floors: 700 ft AGL within 10 NM of an airport with approach or tower service, otherwise 1,200 ft AGL. Nearest packaged airport elevation is the AGL proxy because a terrain grid is unavailable. Missing position or altitude stays UNKNOWN. Class F is not applicable. Modeled Class E/G is not published chart coverage.
 
 The service matrix distinguishes required separation, target resolution, sequencing, traffic advisories and no pairwise obligation. Class B VFR–VFR and mixed operations use 7-9-4. Turbojet type designators can support the 1.5 NM / 500 ft branch as a modeled type fact. Light-type pairs keep target resolution unverified from tracks, so a pair inside 500 ft stays indeterminate rather than compliant. Class C mixed operations likewise withhold unverified target resolution. Class D/E/G do not inherit Class B/C obligations. If the two aircraft occupy different classes, mixed or VFR pairs stay indeterminate.
 
@@ -41,7 +42,7 @@ Unsupported track intervals stay `INSUFFICIENT_TELEMETRY` in inferred and Monte 
 | Class A 18,000 ft MSL–FL600 | [AIM 3-2-2](https://www.faa.gov/air_traffic/publications/atpubs/aim_html/chap3_section_2.html), [14 CFR 71.33](https://www.ecfr.gov/current/title-14/chapter-I/subchapter-E/part-71/section-71.33) | National default |
 | Class E 14,500–18,000 ft MSL and above FL600 | [AIM 3-2-6](https://www.faa.gov/air_traffic/publications/atpubs/aim_html/chap3_section_2.html) | National default; lower Class E unpublished |
 | Class B/C/D volumes | Packaged Atlanta polygons and hours in `geography.js` | Published for this replay |
-| Class E/G below 14,500 ft | AIM 3-2-6 / 3-2-7 | Missing polygons stay UNKNOWN |
+| Class E/G below 14,500 ft | AIM 3-2-6 / 3-2-7 | Modeled from default AGL floors and nearest airport elevation |
 | Class F | AIM 3-2 | Not applicable in the United States |
 | Class A IFR | [14 CFR 91.135](https://www.ecfr.gov/current/title-14/chapter-I/subchapter-F/part-91/section-91.135) | Modeled occupancy constraint |
 | VFR weather minima | [14 CFR 91.155](https://www.ecfr.gov/current/title-14/chapter-I/subchapter-F/part-91/section-91.155) | Airport METAR screen only |
@@ -60,7 +61,7 @@ The solver still uses the conservative planning buffer in `guard.js`. After a ca
 
 ## Coverage limits
 
-- No Class E/G polygons, terrain grid, squawk, filed rules or synchronized clearances.
+- No Class E/G polygons, terrain grid, squawk, filed rules or synchronized clearances. Modeled Class E/G uses AIM default floors and nearest airport elevation.
 - METAR stations: KAVL, KRYY, KATL, KCLT, KFTY, KAGS, KPDK, KCHA, KAUO.
 - `tests/lab.test.js` still needs archived `public/data/nasr.json`, which is not packaged.
 - Modeled compliant counts are not a real-world safety improvement.
@@ -78,9 +79,9 @@ The geometric scan still finds every airborne pair inside 5 NM and 1,000 ft. Tha
 | Class C/D VFR–VFR | Sequencing | Cleared |
 | VFR–VFR in Class E or G | No obligation | Cleared |
 | Pair outside the modeled minimum | Modeled compliant | Cleared |
-| Unknown rule, unknown airspace, mixed classes, unknown RVSM, unresolved wake geometry/category, or unsupported track | Indeterminate or insufficient | Unresolved |
+| Mixed classes, unknown RVSM, unresolved wake geometry/category, Class G IFR, Class C mixed target resolution, uncertainty spanning the modeled boundary, or unsupported track | Indeterminate or insufficient | Unresolved |
 
-Missing Class E/G polygons below 14,500 ft stay UNKNOWN, so those VFR pairs remain unresolved. Historical mode still lists every geometric episode.
+Historical mode still lists every geometric episode.
 
 ## November 13 baseline versus upgraded classification
 
@@ -93,26 +94,26 @@ Same tracks, common continuous screen, 30 s gap limit, no evidence records. Hash
 
 Inferred overlay on those unchanged trajectories. Insufficient telemetry is preserved. Modeled compliant is not verified compliant.
 
-| Side | Indeterminate | Insufficient | Advisory | Sequencing | Modeled shortfall | Modeled compliant |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| ADS-B | 10,890 | 1,866 | 178 | 69 | 4,307 | 181 |
-| Combined plan | 3,683 | 9,687 | 102 | 69 | 572 | 52 |
+| Side | Indeterminate | Insufficient | Advisory | Sequencing | No obligation | Modeled shortfall | Modeled compliant |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| ADS-B | 7,974 | 1,866 | 1,263 | 299 | 1,137 | 4,492 | 460 |
+| Combined plan | 2,022 | 9,687 | 654 | 178 | 755 | 699 | 170 |
 
 Monte Carlo, seeds 13, 29, 47, 61 and 83. Values are min / median / max, not a selected best run.
 
 | Side | Modeled shortfall | Modeled compliant | Indeterminate | Insufficient |
 | --- | --- | --- | --- | --- |
-| ADS-B | 4,402 / 4,438 / 4,482 | 304 / 406 / 431 | 10,055 / 10,080 / 10,184 | 1,866 |
-| Combined plan | 604 / 623 / 628 | 115 / 125 / 145 | 3,360 / 3,368 / 3,394 | 9,687 |
+| ADS-B | 4,433 / 4,440 / 4,450 | 465 / 475 / 496 | 7,892 / 7,915 / 7,923 | 1,866 |
+| Combined plan | 689 / 690 / 692 | 172 / 174 / 176 | 2,003 / 2,009 / 2,014 | 9,687 |
 
-Historical-to-inferred transitions keep every insufficient-telemetry event in that class. ADS-B indeterminate events move to 10,890 indeterminate, 178 advisory, 69 sequencing, 4,307 modeled shortfall and 181 modeled compliant. Combined-plan indeterminate events move to 3,683 indeterminate, 102 advisory, 69 sequencing, 572 modeled shortfall and 52 modeled compliant. The simulated wake overlay is what moves many previously unknown-wake IFR pairs onto the radar minimum; cleared counts stay 428 and 223.
+Historical-to-inferred transitions keep every insufficient-telemetry event in that class. ADS-B indeterminate events move to 7,974 indeterminate, 1,263 advisory, 299 sequencing, 1,137 no obligation, 4,492 modeled shortfall and 460 modeled compliant. Combined-plan indeterminate events move to 2,022 indeterminate, 654 advisory, 178 sequencing, 755 no obligation, 699 modeled shortfall and 170 modeled compliant.
 
-Rule-based Conflicts counts on the same inferred overlay. Unresolved includes indeterminate and insufficient telemetry. Cleared includes advisory, sequencing and modeled compliant.
+Rule-based Conflicts counts on the same inferred overlay. Unresolved includes indeterminate and insufficient telemetry. Cleared includes advisory, sequencing, no obligation and modeled compliant.
 
 | Side | Modeled conflicts | Unresolved | Cleared | Geometric encounters |
 | --- | ---: | ---: | ---: | ---: |
-| ADS-B | 4,307 | 12,756 | 428 | 17,491 |
-| Combined plan | 572 | 13,370 | 223 | 14,165 |
+| ADS-B | 4,492 | 9,840 | 3,159 | 17,491 |
+| Combined plan | 699 | 11,709 | 1,757 | 14,165 |
 
 The upgraded scan took about 120–180 s locally. Inferred overlay was under 1 s per side after the scan; five Monte Carlo seeds were under 3 s per side. Recording origin METAR at path start did not change inferred or Monte Carlo counts. Solver resolution was not re-benchmarked as a matched intervention study. `check-plan.js` still applies the conservative `guard.js` buffer, then rejects a remaining modeled shortfall.
 
