@@ -16,6 +16,7 @@ import {playbackControl} from './pace.js'
 import {sample,displaySample,clock} from './sample.js'
 import {workspace,trafficTable,$,fmt,clean,icon,put} from '../workspace.js'
 import {inspector} from './inspector.js'
+import {useMetar} from './weather.js'
 const ui=workspace()
 $('loadStatus').textContent='Loading routes and airport schedules…'
 const keys=['real','sim'],colors=['#90c5e8','#83c9ac']
@@ -30,10 +31,11 @@ async function read(file){
  return plan
 }
 async function start(){
-const [{flights,airports,ring,stats,counts,log},map,archive,fleet,evidence,initial,terminal,compiled]=await Promise.all([
+const [{flights,airports,ring,stats,counts,log},map,archive,fleet,evidence,initial,terminal,compiled,metar]=await Promise.all([
  read('region'),fetch('/data/map.json').then(r=>r.json()),
  fetch('/ztl/coverage.json').then(r=>r.json()),read('fleet'),read('leg-evidence'),
- fetch('/ztl/initial.json').then(r=>r.json()),read('schedule'),fetch('/ztl/hybrid.json').then(r=>r.json())
+ fetch('/ztl/initial.json').then(r=>r.json()),read('schedule'),fetch('/ztl/hybrid.json').then(r=>r.json()),
+ fetch('/ztl/metar.json').then(r=>r.ok?r.json():null)
 ])
 const cadence=await fetch('/ztl/cadence.json').then(r=>r.json())
 let next=0,done=0
@@ -49,6 +51,7 @@ async function load(){
 await Promise.all(Array.from({length:4},load))
 restoreStops({flights,log,stats,counts})
 useAtlantaAirspace(airports)
+useMetar(metar)
 const archived=archiveTracks(flights,airports,log,compiled)
 // Preserve the controller input and initial-state identity of saved decisions.
 for(const f of flights){

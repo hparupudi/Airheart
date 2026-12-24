@@ -1,4 +1,8 @@
 import {guardPlan} from './guard.js'
+import {persist} from './flight-rules.js'
+import {evaluate} from './evaluate.js'
+import {flightWeather} from './weather.js'
+import {distance as range} from '../engine.js'
 import {authority as policy} from './authority.js'
 // Independent trajectory screen. No use of model confidence or reasoning.
 import {inside,distance} from '../engine.js'
@@ -66,6 +70,17 @@ export function checkPlan(plan,e,world){
   if(u===end)break
  }
  const g=flights[e.ids.find(i=>i!==id)]
- for(let u=e.t;u<=e.end;u+=5)if(loss(sample(path,u),sample(g.sim,u)))return fail('Pair still conflicts')
+ const ruleF=persist(f,path,{weather:flightWeather(f,path?.[0]?.[0])}),ruleG=persist(g,g.sim,{weather:flightWeather(g,g.sim?.[0]?.[0])})
+ for(let u=e.t;u<=e.end;u+=5){
+  const p=sample(path,u),q=sample(g.sim,u)
+  if(loss(p,q))return fail('Pair still conflicts')
+  if(p&&q&&p[3]!=null&&q[3]!=null){
+   const modeled=evaluate({mode:'inferred',t:u,nm:range(pos(p),pos(q)),ft:Math.abs(p[3]-q[3]),
+    a:{id:f.id,call:f.call,type:f.type,lat:p[1],lon:p[2],baro:p[3],quality:{valid:true}},
+    b:{id:g.id,call:g.call,type:g.type,lat:q[1],lon:q[2],baro:q[3],quality:{valid:true}},
+    ruleA:ruleF,ruleB:ruleG})
+   if(modeled.classification==='MODELED_SHORTFALL')return fail('Modeled separation shortfall remains')
+  }
+ }
  return plan
 }

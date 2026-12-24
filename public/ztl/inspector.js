@@ -3,6 +3,9 @@ import {terminalInfo} from './terminal-view.js'
 import {$,clean,icon,put,fmt} from '../workspace.js'
 import {categories} from './coverage.js'
 import {clock} from './sample.js'
+import {persist} from './flight-rules.js'
+import {lookup} from './airspace.js'
+import {flightWeather} from './weather.js'
 
 const sources=['real','sim']
 function extent(f){
@@ -54,6 +57,7 @@ export function inspector({showOperation,now,read,estimate,estimates,showMap,rep
    ${terminalInfo(f)}
    ${f.reviewed?'<small class="segmentInfo">Verified change · '+clean(f.reviewed.reason)+'</small>':''}
    <small class="segmentInfo">${f.utc} UTC · Segment${ids.length>1?'s':''} ${ids.join(', ')}</small>
+   <small class="segmentInfo" id="ruleContext"></small>
    <div class="endpointsInfo"><div><b class="real">ADS-B</b> ${describe('real')}</div><div><b class="sim">${sourceName}</b> ${describe('sim')}</div>
    <span id="estimatedNow"></span></div>
    <p id="encounter"  hidden></p>
@@ -89,6 +93,14 @@ export function inspector({showOperation,now,read,estimate,estimates,showMap,rep
   }
   const labels=sources.filter(k=>estimate(f,k)).map(k=>k==='real'?'ADS-B':'Plan')
   put($('estimatedNow'),labels.length?'Estimated position · '+labels.join(' / '):estimates()?'':'Estimates hidden')
+  const part=f.parts.find(p=>p.real[0][0]<=t&&t<=p.real.at(-1)[0])||f.parts[0]
+  const rule=part.ruleContext||(part.ruleContext=persist(part,part.real,{weather:flightWeather(part,part.real?.[0]?.[0])}))
+  const pos=read(f,'real')||read(f,'sim')
+  const space=pos?lookup(pos):null
+  const transitions=rule.transitions?.length?rule.transitions.map(e=>(e.accepted?'':'rejected ')+(e.reason||e.type)).join('; '):'No modeled IFR pickup or cancellation'
+  put($('ruleContext'),(rule.rule+' · '+rule.provenance+(rule.confidence!=null?' · score '+rule.confidence.toFixed(2)+' uncalibrated':'')+
+   (space?' · Class '+space.class:'')+' · modeled from type, callsign, altitude and route; not a verified clearance'+
+   (rule.features?.weather?' · airport METAR recorded; en-route VMC unknown':' · weather missing')+' · '+transitions))
   const cursor=$('cursor')
   if(cursor){
    const [min,max]=extent(f)

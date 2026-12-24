@@ -15,6 +15,8 @@ Open **Conflicts** or **Analytics → Paired benchmark** for the common airborne
 
 See the [separation engine, dated FAA inventory and study](docs/separation-engine.md) for the evidence contract, uncertainty settings, validation limits and November 13 results. Run `node --max-old-space-size=6000 scripts/separation-study.mjs /tmp/airheart-study` to generate the analysis locally from the packaged data.
 
+Context-aware inferred and Monte Carlo modes are documented in [context-aware separation](docs/context-aware-separation.md). Historical findings remain verified-only. Run `node --max-old-space-size=6000 scripts/context-benchmark.mjs /tmp/airheart-context` to classify the same November 13 trajectories under the upgraded modes.
+
 ## Start
 
 On macOS double-click **Start Airheart.command**. Keep the Terminal window open while using the app. If the server is already running, the launcher reopens it.

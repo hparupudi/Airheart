@@ -4,9 +4,15 @@ import {comparison} from './comparison.js'
 import {title} from './fleet-review-view.js'
 import {classes} from './separation.js'
 import {rules} from './separation-rules.js'
+import {classifyEvent} from './modes.js'
 const names=['Compliant','Suspected','Indeterminate','Insufficient data','Confirmed']
+export const modeledNames={MODELED_SHORTFALL:'Modeled shortfall',MODELED_COMPLIANT:'Modeled compliant',NO_OBLIGATION:'No obligation',SEQUENCING:'Sequencing',ADVISORY:'Advisory',INDETERMINATE:'Indeterminate',INSUFFICIENT_TELEMETRY:'Insufficient data'}
 const fmt=(n,d=1)=>n==null?'—':n.toLocaleString('en-US',{maximumFractionDigits:d})
-export const badge=e=>'<span class="assessment" data-status="'+e.assessment.classification+'">'+names[classes.indexOf(e.assessment.classification)]+'</span>'
+export const badge=e=>{
+ const status=e.assessment.classification
+ const label=names[classes.indexOf(status)]||modeledNames[status]||status
+ return '<span class="assessment" data-status="'+status+'">'+label+'</span>'
+}
 export function results({real,sim},world){
  const row=(label,fn)=>'<tr><th>'+clean(label)+'</th>'+[real,sim].map(s=>'<td>'+fn(s)+'</td>').join('')+'</tr>'
  const table=body=>'<table><thead><tr><th>13 Nov · UTC</th><th>ADS-B</th><th>'+title(world.review)+'</th></tr></thead><tbody>'+body+'</tbody></table>'
@@ -24,6 +30,20 @@ export function results({real,sim},world){
   '<p>Unknown service, wake and clearance evidence prevent a safety finding. Zero established shortfalls can reflect missing evidence. Indeterminate cases remain unresolved. Fixed background is included.</p>'+
   '<p>Operational resolutions by deterministic and assisted planning are unverified. '+(world.review?fmt(world.review.accepted)+' applied review changes are shown separately.':'Review off.')+'</p>'
 }
+function modeledBlock(e,side,world){
+ const mode=$('evalMode')?.value||'historical'
+ if(mode==='historical'||!world?.flights)return ''
+ const modeled=classifyEvent(e,world,side,mode,13)
+ const rules=(modeled.flightRules||[]).map((r,i)=>clean((e.callsigns[i]||'')+' · '+(r.rule||'UNKNOWN')+' · '+(r.provenance||'unknown')+(r.confidence!=null?' · score '+r.confidence.toFixed(2)+' uncalibrated':'')))
+ const space=modeled.airspace
+ return '<h3>Modeled context · '+clean(mode)+'</h3>'+
+  '<p>'+clean(modeled.classification)+' · '+clean(modeled.explanation||'')+'</p>'+
+  '<p>Simulated result. Historical assessment remains '+clean(e.assessment.classification)+'.</p>'+
+  rules.map(s=>'<p>'+s+'</p>').join('')+
+  (space?'<p>Airspace '+clean(space.a.class)+' / '+clean(space.b.class)+' · '+clean(space.reason)+'</p>':'')+
+  (modeled.service?'<p>Service '+clean(modeled.service.obligation)+' · '+clean(modeled.service.reason)+'</p>':'')+
+  (modeled.collisionRisk?'<p>Collision-risk screen '+clean(modeled.collisionRisk.screen)+' · '+(modeled.collisionRisk.inside?'inside':'outside or unavailable')+'</p>':'')
+}
 function details(e,side,world){
  const a=e.assessment,sim=side==='sim',dialog=$('separationDialog')
  const actions=sim?world.log.filter(r=>e.ids.includes(r[1])&&r[0]<=e.end&&r[0]>=e.start-600).map(r=>clock(r[0])+' '+world.flights[r[1]].call+' · '+r[4]):[]
@@ -38,6 +58,7 @@ function details(e,side,world){
    'Applicable NM / ft / seconds · '+[a.h,a.v,a.seconds].map(x=>x??'—').join(' / ')+' · Wake '+(a.wake?JSON.stringify(a.wake):'unknown'),
    'Established shortfall · '+fmt(e.belowSeconds)+' s',...a.sources])+
   '<p>Screen references only · '+clean(rules.eram.source)+' · §4-5-1 · §5-5-4f–j</p>'+
+  modeledBlock(e,side,world)+
   '<h3>Track evidence</h3>'+lines(e.aircraft.map(p=>{
    const q=p.quality
    return [p.call,p.type,p.facility&&'Control estimate '+p.facility,p.airspace&&'Class '+p.airspace,p.phase,p.runway,p.departure,p.star,

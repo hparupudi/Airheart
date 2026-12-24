@@ -1,5 +1,6 @@
 import {comparison} from './comparison.js'
-import {results,badge} from './separation-view.js'
+import {results,badge,modeledNames} from './separation-view.js'
+import {overlay,monteCarlo,transitionMatrix} from './modes.js'
 import {terminalSummary,terminalReport} from './terminal-view.js'
 import {title,totals} from './fleet-review-view.js'
 import {segmentKey,coverage} from './coverage.js'
@@ -125,7 +126,8 @@ export function fleetConflicts(world,ui,jump){
    if(stamp!==revision)return
    cache={}
    for(const key of ['real','sim'])cache[key]=[...result[key].events,...result[key].additional].sort((a,b)=>a.t-b.t)
-   $('conflictReport').innerHTML=results(result,world)+'<details><summary>Archived planner comparison</summary>'+summary(world)+'</details>'
+   cache.result=result
+   showReport()
    list()
   }).catch(()=>{
    if(stamp!==revision)return
@@ -147,7 +149,28 @@ export function fleetConflicts(world,ui,jump){
  $('alertType').replaceChildren(new Option('All altitudes',''),new Option('Below 10,000 ft at closest point','low'),new Option('Both ≥ 10,000 ft at closest point','high'))
  $('alertSource').options[1].text=title(world.review)
  $('alertSource').value='sim'
- $('alertRows').closest('table').querySelector('th').textContent='Closest UTC'
+  $('alertRows').closest('table').querySelector('th').textContent='Closest UTC'
+ const modeSelect=$('evalMode')
+ function modeledOf(e,key){
+  const mode=modeSelect?.value||'historical'
+  if(mode==='historical')return e
+  const modeled=overlay({events:[e]},world,key,mode,13).rows[0]
+  return {...e,assessment:{...e.assessment,classification:modeled.classification},modeled}
+ }
+ function showReport(){
+  if(!cache?.result)return
+  const mode=modeSelect?.value||'historical'
+  let extra=''
+  if(mode!=='historical'){
+   const key=$('alertSource').value
+   const modeled=mode==='montecarlo'?monteCarlo(cache.result[key],world,key):overlay(cache.result[key],world,key,mode)
+   extra='<h3>Modeled '+mode+'</h3><p>'+(mode==='montecarlo'?clean(modeled.note):'Simulated classification on unchanged trajectories. Historical counts stay in the table above.')+'</p>'
+   const counts=mode==='montecarlo'?modeled.distribution:modeled.counts
+   extra+='<table><tbody>'+Object.entries(counts).map(([k,v])=>'<tr><th>'+clean(modeledNames[k]||k)+'</th><td>'+(typeof v==='object'?('median '+fmt(v.median)+' · '+fmt(v.min)+'–'+fmt(v.max)):fmt(v))+'</td></tr>').join('')+'</tbody></table>'
+   if(mode!=='montecarlo')extra+='<details><summary>Historical to modeled transitions</summary><p>'+clean(JSON.stringify(transitionMatrix(cache.result[key],modeled)))+'</p></details>'
+  }
+  $('conflictReport').innerHTML=results(cache.result,world)+extra+'<details><summary>Archived planner comparison</summary>'+summary(world)+'</details>'
+ }
  $('alerts').querySelector('.pager').firstChild.textContent='Continuous episodes'
  function list(){
   if(ui.page!=='conflicts')return
@@ -160,8 +183,11 @@ export function fleetConflicts(world,ui,jump){
   const pages=Math.max(1,Math.ceil(hits.length/50))
   page=Math.min(page,pages-1)
   const rows=hits.slice(page*50,page*50+50)
-  $('alertRows').innerHTML=rows.map(e=>'<tr><td><button>'+clock(e.t)+'</button></td><td>'+e.ids.map(i=>clean(flights[i].call)).join(' / ')+
-   '</td><td>'+badge(e)+'</td><td>'+e.horizontal.toFixed(2)+'</td><td>'+fmt(e.verticalFt)+'</td><td>'+fmt(e.duration)+'</td></tr>').join('')||
+  $('alertRows').innerHTML=rows.map(e=>{
+   const shown=modeledOf(e,key)
+   return '<tr><td><button>'+clock(e.t)+'</button></td><td>'+e.ids.map(i=>clean(flights[i].call)).join(' / ')+
+   '</td><td>'+badge(shown)+'</td><td>'+e.horizontal.toFixed(2)+'</td><td>'+fmt(e.verticalFt)+'</td><td>'+fmt(e.duration)+'</td></tr>'
+  }).join('')||
     '<tr><td colspan="6" class="empty">No matches. Change the altitude or callsign filter.</td></tr>'
   $('alertRows').onclick=e=>{
    const event=rows[e.target.closest('tr')?.sectionRowIndex]
@@ -172,7 +198,7 @@ export function fleetConflicts(world,ui,jump){
   put($('alertPage'),(page+1)+' / '+pages)
   $('alertPrev').disabled=!page;$('alertNext').disabled=page+1>=pages
  }
- for(const id of ['alertSource','alertType','alertQuery','pairGroup'])$(id).oninput=()=>{page=0;list()}
+ for(const id of ['alertSource','alertType','alertQuery','pairGroup','evalMode'])$(id).oninput=()=>{page=0;showReport();list()}
  $('alertPrev').onclick=()=>{page--;list()}
  $('alertNext').onclick=()=>{page++;list()}
  return {list,update}

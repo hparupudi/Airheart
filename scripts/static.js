@@ -22,7 +22,7 @@ function copy(name){
 for(const f of ['ztl/view.js','ztl/view.css','plex-sans.woff2','mono.woff2','airheart.png','heart.png','icons.svg','logo.svg','november.html','atlanta-redirect.js'])copy(f)
 if(existsSync('public/data/map.json'))copy('data/map.json')
 else write('data/map.json',JSON.stringify({us:[],lakes:[],borders:[],unavailable:true}))
-for(const key of ['region','coverage','hybrid','fleet','leg-evidence','initial','schedule','cadence','schedule-review'])copy('ztl/'+key+'.json')
+for(const key of ['region','coverage','hybrid','fleet','leg-evidence','initial','schedule','cadence','schedule-review','metar'])copy('ztl/'+key+'.json')
 const load=k=>JSON.parse(gunzipSync(read('public/ztl/'+k+'.json')))
 for(let i=0,n=load('region').flights.length;i*500<n;i++)for(const key of ['paths','reports'])copy('ztl/'+key+i+'.json')
 const verified='data/fleet-luna-20261113-v1/verified.json.gz'
