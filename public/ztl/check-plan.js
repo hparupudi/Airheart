@@ -76,8 +76,8 @@ export function checkPlan(plan,e,world){
   if(loss(p,q))return fail('Pair still conflicts')
   if(p&&q&&p[3]!=null&&q[3]!=null){
    const modeled=evaluate({mode:'inferred',t:u,nm:range(pos(p),pos(q)),ft:Math.abs(p[3]-q[3]),
-    a:{id:f.id,call:f.call,type:f.type,lat:p[1],lon:p[2],baro:p[3],quality:{valid:true}},
-    b:{id:g.id,call:g.call,type:g.type,lat:q[1],lon:q[2],baro:q[3],quality:{valid:true}},
+    a:{id:f.id,call:f.call,type:f.type,lat:p[1],lon:p[2],baro:p[3],speed:p[4],track:p[5],quality:{valid:true}},
+    b:{id:g.id,call:g.call,type:g.type,lat:q[1],lon:q[2],baro:q[3],speed:q[4],track:q[5],quality:{valid:true}},
     ruleA:ruleF,ruleB:ruleG})
    if(modeled.classification==='MODELED_SHORTFALL')return fail('Modeled separation shortfall remains')
   }

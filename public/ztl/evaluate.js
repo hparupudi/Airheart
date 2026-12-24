@@ -6,6 +6,7 @@ import {vertical} from './separation-rules.js'
 import {lookup,pairAirspace} from './airspace.js'
 import {pairKind,service,classBCriteria} from './services.js'
 import {surveillance,verticalNeed,wakeNeed,visualNeed,proceduralNeed} from './surveillance.js'
+import {simulateWake} from './wake-sim.js'
 
 export const modes=['historical','inferred','montecarlo']
 export const modeled=['MODELED_SHORTFALL','MODELED_COMPLIANT','NO_OBLIGATION','SEQUENCING','ADVISORY','INDETERMINATE','INSUFFICIENT_TELEMETRY']
@@ -42,8 +43,8 @@ export function evaluate(input={}){
  const radar=surveillance(z,input.verified)
  const vis=visualNeed(input.verified,a,b,z,ft)
  const proc=proceduralNeed(input.verified)
- const wake=wakeNeed(input.verified?.wake)
- const reasons=[svc.reason,space.reason,radar.reason]
+ const wake=input.verified?.wake?{...wakeNeed(input.verified.wake),simulated:false}:simulateWake(a,b,{space,nm,ft})
+ const reasons=[svc.reason,space.reason,radar.reason,wake.reason]
  if(input.verified?.visualClaim&&!vis.authorized)reasons.push('A visual approach, VMC or runway proximity is not visual-separation authorization')
  if(vis.authorized){
   const status=nm-error.nm>=0?'MODELED_COMPLIANT':'MODELED_SHORTFALL'
@@ -74,6 +75,7 @@ export function evaluate(input={}){
    return modeledResult('INDETERMINATE',vert.reason,{mode,historical,risk,a,b,rules,space,svc,h,v,radar,wake,reasons})
   if(!wake.known&&nm<10&&ft<(v||1000)+error.ft)
    return modeledResult('INDETERMINATE',wake.reason,{mode,historical,risk,a,b,rules,space,svc,h,v,radar,wake,reasons})
+  if(wake.known&&wake.h>h)h=wake.h
  }
  if(space.controlling==='B'&&kind!=='IFR-IFR'){
   const crit=classBCriteria(a,b)

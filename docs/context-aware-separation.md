@@ -28,7 +28,9 @@ Published Class B, C and D polygons are used with the replay hours already in `g
 
 The service matrix distinguishes required separation, target resolution, sequencing, traffic advisories and no pairwise obligation. Class B VFR–VFR and mixed operations use 7-9-4. Turbojet type designators can support the 1.5 NM / 500 ft branch as a modeled type fact. Light-type pairs keep target resolution unverified from tracks, so a pair inside 500 ft stays indeterminate rather than compliant. Class C mixed operations likewise withhold unverified target resolution. Class D/E/G do not inherit Class B/C obligations. If the two aircraft occupy different classes, mixed or VFR pairs stay indeterminate.
 
-Unknown surveillance keeps 5 NM (10 NM from FL600). Unknown RVSM in FL290–FL410 does not credit 1,000 ft and does not assume 2,000 ft. Unknown wake keeps a pair inside 10 NM from modeled-compliant when vertical spacing is also tight. Visual and procedural credit require explicit authorization predicates. A visual approach, VMC or runway proximity is not authorization.
+Unknown surveillance keeps 5 NM (10 NM from FL600). Unknown RVSM in FL290–FL410 does not credit 1,000 ft and does not assume 2,000 ft. Visual and procedural credit require explicit authorization predicates. A visual approach, VMC or runway proximity is not authorization.
+
+Inferred and Monte Carlo modes add a simulated wake overlay. Historical `assess()` still requires a verified wake relationship. The overlay labels leader and follower from track, path type, relative altitude, facility table and the resulting minimum. Terminal Class B/C/D uses TBL 5-5-1, or TBL 5-5-2 only when both aircraft have a modeled arrival on the same runway. Class A/E uses en-route 5-5-4f. CWT categories come from JO 7110.126B TBL A-1, with A320neo and 737 MAX family aliases. Unlisted light and rotor types are treated as Small; the H/I split stays unknown when the table cells differ. Crossing, opposite, offset beyond 2,500 ft, or a follower outside the vertical wake window does not apply a wake minimum. Missing track, ambiguous leader, or an unknown heavy/large category stays indeterminate when the pair is inside 10 NM with tight vertical spacing. The overlay is simulated and is not a verified facility assignment.
 
 Unsupported track intervals stay `INSUFFICIENT_TELEMETRY` in inferred and Monte Carlo overlays. Modeled rules are not applied to those events.
 
@@ -50,7 +52,7 @@ Unsupported track intervals stay `INSUFFICIENT_TELEMETRY` in inferred and Monte 
 | Visual separation | [JO 7110.65 7-2-1](https://www.faa.gov/air_traffic/publications/atpubs/atc_html/chap7_section_2.html), N JO 7110.804 | Requires explicit authorization |
 | Procedural same-fix | [JO 7110.65 6-4-2](https://www.faa.gov/air_traffic/publications/atpubs/atc_html/chap6_section_4.html) | Requires explicit verified predicates |
 | RVSM | JO 7110.65 4-5-1 | Unknown approval does not credit 1,000 ft |
-| Wake | JO 7110.65 5-5-4f–i | Unverified relationship stays unknown |
+| Wake | JO 7110.65 5-5-4f–i | Historical unknown; inferred uses a simulated type/track overlay |
 
 JO 7110.65CC effective 24 December 2026 is not used for this 13 November replay. Facility letters of agreement and unpublished reduced minima are unverified and unused.
 
@@ -76,7 +78,7 @@ The geometric scan still finds every airborne pair inside 5 NM and 1,000 ft. Tha
 | Class C/D VFR–VFR | Sequencing | Cleared |
 | VFR–VFR in Class E or G | No obligation | Cleared |
 | Pair outside the modeled minimum | Modeled compliant | Cleared |
-| Unknown rule, unknown airspace, mixed classes, unknown wake/RVSM, or unsupported track | Indeterminate or insufficient | Unresolved |
+| Unknown rule, unknown airspace, mixed classes, unknown RVSM, unresolved wake geometry/category, or unsupported track | Indeterminate or insufficient | Unresolved |
 
 Missing Class E/G polygons below 14,500 ft stay UNKNOWN, so those VFR pairs remain unresolved. Historical mode still lists every geometric episode.
 
@@ -93,24 +95,24 @@ Inferred overlay on those unchanged trajectories. Insufficient telemetry is pres
 
 | Side | Indeterminate | Insufficient | Advisory | Sequencing | Modeled shortfall | Modeled compliant |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| ADS-B | 15,191 | 1,866 | 178 | 69 | 6 | 181 |
-| Combined plan | 4,255 | 9,687 | 102 | 69 | 0 | 52 |
+| ADS-B | 10,890 | 1,866 | 178 | 69 | 4,307 | 181 |
+| Combined plan | 3,683 | 9,687 | 102 | 69 | 572 | 52 |
 
 Monte Carlo, seeds 13, 29, 47, 61 and 83. Values are min / median / max, not a selected best run.
 
 | Side | Modeled shortfall | Modeled compliant | Indeterminate | Insufficient |
 | --- | --- | --- | --- | --- |
-| ADS-B | 9 / 11 / 12 | 304 / 406 / 431 | 14,464 / 14,506 / 14,657 | 1,866 |
-| Combined plan | 1 / 3 / 3 | 115 / 125 / 145 | 3,961 / 3,993 / 4,016 | 9,687 |
+| ADS-B | 4,402 / 4,438 / 4,482 | 304 / 406 / 431 | 10,055 / 10,080 / 10,184 | 1,866 |
+| Combined plan | 604 / 623 / 628 | 115 / 125 / 145 | 3,360 / 3,368 / 3,394 | 9,687 |
 
-Historical-to-inferred transitions keep every insufficient-telemetry event in that class. ADS-B indeterminate events move to 15,191 indeterminate, 178 advisory, 69 sequencing, 6 modeled shortfall and 181 modeled compliant. Combined-plan indeterminate events move to 4,255 indeterminate, 102 advisory, 69 sequencing and 52 modeled compliant.
+Historical-to-inferred transitions keep every insufficient-telemetry event in that class. ADS-B indeterminate events move to 10,890 indeterminate, 178 advisory, 69 sequencing, 4,307 modeled shortfall and 181 modeled compliant. Combined-plan indeterminate events move to 3,683 indeterminate, 102 advisory, 69 sequencing, 572 modeled shortfall and 52 modeled compliant. The simulated wake overlay is what moves many previously unknown-wake IFR pairs onto the radar minimum; cleared counts stay 428 and 223.
 
 Rule-based Conflicts counts on the same inferred overlay. Unresolved includes indeterminate and insufficient telemetry. Cleared includes advisory, sequencing and modeled compliant.
 
 | Side | Modeled conflicts | Unresolved | Cleared | Geometric encounters |
 | --- | ---: | ---: | ---: | ---: |
-| ADS-B | 6 | 17,057 | 428 | 17,491 |
-| Combined plan | 0 | 13,942 | 223 | 14,165 |
+| ADS-B | 4,307 | 12,756 | 428 | 17,491 |
+| Combined plan | 572 | 13,370 | 223 | 14,165 |
 
 The upgraded scan took about 120–180 s locally. Inferred overlay was under 1 s per side after the scan; five Monte Carlo seeds were under 3 s per side. Recording origin METAR at path start did not change inferred or Monte Carlo counts. Solver resolution was not re-benchmarked as a matched intervention study. `check-plan.js` still applies the conservative `guard.js` buffer, then rejects a remaining modeled shortfall.
 
