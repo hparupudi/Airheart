@@ -34,13 +34,15 @@ test('GA local pattern can infer VFR; missing features stay missing; squawk 1200
  assert.ok(low.features.missing.includes('transponder code'))
  assert.ok(low.features.missing.includes('flight plan'))
  const high=infer(ga,[10,33.87,-84.3,12000,140,90])
- assert.equal(high.rule,'UNKNOWN')
+ assert.equal(high.rule,'VFR')
  const squawk=infer(ga,[10,33.87,-84.3,12000,140,90],{squawk:'1200'})
- assert.equal(squawk.rule,'UNKNOWN')
+ assert.equal(squawk.rule,'VFR')
  assert.ok(squawk.reasons.some(r=>/1200/.test(r)))
  const discrete=infer(ga,[10,33.87,-84.3,4500,120,90],{squawk:'4521'})
  assert.ok(discrete.reasons.some(r=>/does not establish IFR/.test(r)))
  assert.equal(infer(heli,[10,33.8,-84.5,900,70,10]).rule,'VFR')
+ assert.ok(['IFR','VFR'].includes(high.rule))
+ assert.ok(high.retrieved.length)
 })
 test('verified rules stay immutable and transitions need explicit modeled eligibility',()=>{
  const verified=infer(ga,[0,33.8,-84.3,2000,90,0],{verified:{rule:'IFR',reasons:['Clearance transcript']}})
@@ -60,9 +62,11 @@ test('verified rules stay immutable and transitions need explicit modeled eligib
 test('seeded Monte Carlo assignments are persistent and reproducible',()=>{
  const path=[[0,33.8,-84.3,3500,120,90],[100,33.81,-84.29,3600,120,90]]
  const unknown={hex:'Z9',call:'N9ZZ',type:'BE20',origin:['KATL','A'],dest:['KCLT','C']}
+ const mapped=persist(unknown,path)
+ assert.ok(['IFR','VFR'].includes(mapped.rule))
  const a=samplePersistent(unknown,path,{},13),b=samplePersistent(unknown,path,{},13)
  assert.equal(a.rule,b.rule)
- assert.equal(a.provenance,'simulated')
+ assert.ok(['IFR','VFR'].includes(a.rule))
  assert.equal(hashId('Z9',13),hashId('Z9',13))
  const flight={...unknown,id:0,real:path,sim:path}
  assert.equal(assignment(flight,'real','montecarlo',13).rule,assignment(flight,'real','montecarlo',13).rule)
@@ -84,19 +88,21 @@ test('airport METAR cannot grant en-route VMC or a missing-weather transition',(
  assert.equal(recorded.features.missing.includes('weather'),false)
  assert.equal(flightWeather({origin:['KXYZ']},50000),null)
 })
-test('3D lookup covers A–G defaults, published B/C/D, missing E/G and Class F',()=>{
+test('3D lookup covers A–G defaults, published B/C/D, modeled E/G and Class F',()=>{
  assert.equal(lookup([1000,33.64,-84.43,18000]).class,'A')
  assert.equal(lookup([1000,33.64,-84.43,60000]).class,'A')
  assert.equal(lookup([1000,33.64,-84.43,60001]).class,'E')
  assert.equal(lookup([1000,33.64,-84.43,15000]).class,'E')
  assert.equal(lookup([44000,33.64,-84.42,1800]).class,'B')
- assert.equal(lookup([44000,33.64,-84.42,13000]).class,'UNKNOWN')
- assert.equal(lookup([1000,34.5,-84.0,3000]).class,'UNKNOWN')
- assert.match(lookup([1000,34.5,-84.0,3000]).note,/not treated as Class G/)
+ assert.equal(lookup([44000,33.64,-84.42,13000]).class,'E')
+ assert.equal(lookup([44000,33.64,-84.42,13000]).coverage,'modeled')
+ assert.equal(lookup([1000,34.5,-84.0,3000]).class,'E')
+ assert.equal(lookup([1000,34.5,-84.0,1400]).class,'G')
+ assert.match(lookup([1000,34.5,-84.0,3000]).note,/terrain grid are unavailable/)
  assert.equal(lookup([1000,33.64,-84.43,null]).class,'UNKNOWN')
  assert.equal(lookup([1000,33.64,-84.43,18000]).classF,'not applicable')
- const pair=pairAirspace([1000,33.64,-84.42,1800],[1000,34.5,-84.0,1800])
- assert.equal(pair.controlling,'UNKNOWN')
+ const pair=pairAirspace([1000,33.64,-84.42,1800],[1000,34.5,-84.0,3000])
+ assert.equal(pair.controlling,'B')
 })
 test('service matrix distinguishes B/C/D/E/G and does not inherit B obligations',()=>{
  assert.equal(pairKind('IFR','VFR'),'IFR-VFR')
@@ -127,7 +133,8 @@ test('historical evaluate stays verified-only; inferred no-obligation is not com
  const unknownAir={...a,lat:34.5,lon:-84.0,baro:3000}
  const unknownB={...b,lat:34.51,lon:-84.0,baro:3000}
  const missing=evaluate({mode:'inferred',a:unknownAir,b:unknownB,nm:2,ft:200,ruleA:vfr,ruleB:vfr,t:1000})
- assert.equal(missing.classification,'INDETERMINATE')
+ assert.equal(missing.airspace.controlling,'E')
+ assert.equal(missing.classification,'NO_OBLIGATION')
  const highA={...a,baro:16000,lat:34.5,lon:-84},highB={...b,baro:16000,lat:34.51,lon:-84}
  const none=evaluate({mode:'inferred',a:highA,b:highB,nm:2,ft:200,ruleA:vfr,ruleB:vfr,t:1000})
  assert.equal(none.classification,'NO_OBLIGATION')
@@ -198,10 +205,11 @@ test('inferred conflicts follow IFR/VFR and airspace class; unknown stays unreso
  const mixedD=evaluate({mode:'inferred',a:{...dA,type:'B738'},b:dB,nm:0.4,ft:100,t:44000,ruleA:ifr,ruleB:vfr})
  assert.equal(mixedD.classification,'ADVISORY')
  assert.equal(conflictRole(mixedD.classification),'cleared')
- const unknown=evaluate({mode:'inferred',a:{...dA,lat:34.5,lon:-84.0,baro:3000},b:{...dB,lat:34.51,lon:-84.0,baro:3100},
+ const modeledE=evaluate({mode:'inferred',a:{...dA,lat:34.5,lon:-84.0,baro:3000},b:{...dB,lat:34.51,lon:-84.0,baro:3100},
   nm:0.4,ft:100,t:44000,ruleA:vfr,ruleB:vfr})
- assert.equal(unknown.classification,'INDETERMINATE')
- assert.equal(conflictRole(unknown.classification),'unresolved')
+ assert.equal(modeledE.airspace.controlling,'E')
+ assert.equal(modeledE.classification,'NO_OBLIGATION')
+ assert.equal(conflictRole(modeledE.classification),'cleared')
  const highA={...dA,baro:16000,lat:34.5,lon:-84},highB={...dB,baro:16000,lat:34.51,lon:-84}
  const none=evaluate({mode:'inferred',a:highA,b:highB,nm:2,ft:200,t:1000,ruleA:vfr,ruleB:vfr})
  assert.equal(none.classification,'NO_OBLIGATION')

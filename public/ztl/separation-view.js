@@ -35,7 +35,7 @@ function modeledBlock(e,side,world){
  const mode=$('evalMode')?.value||'historical'
  if(mode==='historical'||!world?.flights)return ''
  const modeled=classifyEvent(e,world,side,mode,13)
- const rules=(modeled.flightRules||[]).map((r,i)=>clean((e.callsigns[i]||'')+' · '+(r.rule||'UNKNOWN')+' · '+(r.provenance||'unknown')+(r.confidence!=null?' · score '+r.confidence.toFixed(2)+' uncalibrated':'')))
+ const rules=(modeled.flightRules||[]).map((r,i)=>clean((e.callsigns[i]||'')+' · '+(r.rule||'UNKNOWN')+' · '+(r.provenance||'unknown')+(r.confidence!=null?' · score '+r.confidence.toFixed(2)+' uncalibrated':'')+(r.retrieved?.length?' · '+r.retrieved.map(card=>card.id).join(', '):'')))
  const space=modeled.airspace
  const role=conflictRole(modeled.classification)
  const roleText=role==='conflict'?'Modeled conflict under the applicable IFR/VFR and airspace rule':
