@@ -13,7 +13,7 @@ export function totals(run){
  if(run?.groups)return 'Saved Luna run · '+run.accepted+' applied here · '+run.archived+' archived · '+fmt(run.rejected)+' previously rejected · '+fmt(run.skipped)+' skipped · '+run.net+' net episodes'
  return run?title(run)+' · '+fmt(run.reviewed)+' reviewed · '+run.accepted+' accepted · '+fmt(run.rejected)+' rejected · '+fmt(run.skipped)+' skipped · '+(run.net>0?'+':'')+run.net+' net episodes':'Deterministic plan · Review off'
 }
-export function reviewPanel(world,refresh,pause,openDecisions,read){
+export function reviewPanel(world,refresh,pause,openDecisions,read,resetControl=()=>{}){
  $('monitor').insertAdjacentHTML('afterend',`<section id="fleetReview">
   <h2>Luna review</h2>
   <div class="row"><button id="loadFleetRun">Load saved Luna run</button><small>Local results · No API cost</small></div>
@@ -43,6 +43,7 @@ export function reviewPanel(world,refresh,pause,openDecisions,read){
   const archive=$('verdict').querySelector('[value=archived]')
   archive.hidden=!run?.archived
   if(archive.hidden&&$('verdict').value==='archived')$('verdict').value='applied'
+  resetControl()
   installReview(world,run)
   refresh()
   progress(totals(run)+(run?.groups?' · '+fmt(run.returned)+' submitted · '+fmt(run.abstained)+' abstained · Conservative cost $'+run.allocatedUSD.toFixed(3):''))

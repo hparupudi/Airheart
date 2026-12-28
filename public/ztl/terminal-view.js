@@ -1,6 +1,8 @@
+import {validateSchedule} from './runway-validation.js'
 import {title,totals} from './fleet-review-view.js'
 import {$,clean,fmt,icon} from '../workspace.js'
 import {clock} from './sample.js'
+import {archivedHigh,resolutionTable} from './artcc.js'
 
 const operation=e=>e.dep?'Departure':'Arrival'
 function procedure(p,e){
@@ -37,6 +39,8 @@ export function applyTerminal(flights,airports,log,fleet,terminal,metrics){
   }
   if(f.fleet.key!==p.key)throw Error('Incompatible terminal plan')
   f.terminal=p
+  f.simSource='model'
+  f.runwayChecks=validateSchedule(airports,p.events)
   f.route=p.route;f.sim=p.path;f.simStats=metrics(f.sim)
   f.times[2]=p.path[0][0];f.times[3]=p.path.at(-1)[0]
   const via=f.route.map(r=>r[4]+' '+r[1]).join(' → ')||'Direct'
@@ -60,7 +64,32 @@ export function applyTerminal(flights,airports,log,fleet,terminal,metrics){
  terminal.events=events.sort((a,b)=>a.at-b.at)
 }
 
-export function terminalSummary({fleet,review}){
+export function artccSummary(world){
+ const {fleet,review,artccScan}=world
+ const initial=archivedHigh(fleet.initialHigh)
+ const combined=archivedHigh(fleet.scans['terminal/10000/sim']||fleet.stats.high)
+ const luna=review?archivedHigh(review.scans['terminal/10000/sim']):null
+ const rates=resolutionTable({initialHigh:initial,combinedHigh:combined,lunaHigh:luna,artcc:artccScan})
+ const scan=artccScan||{}
+ const count=s=>s?.count??s?.events?.length
+ const live=scan.status?'<p data-artcc-status>'+scan.status+'</p>':
+  '<div class="scrollTable"><table><thead><tr><th>ZTL ARTCC windows</th><th>ADS-B</th><th>Deterministic</th><th>Luna</th></tr></thead><tbody>'+
+  '<tr><td>En-route conflicts</td><td>'+(count(scan.real)!=null?fmt(count(scan.real)):'—')+'</td><td>'+(count(scan.deterministic)!=null?fmt(count(scan.deterministic)):'—')+'</td><td>'+(count(scan.luna)!=null?fmt(count(scan.luna)):'—')+'</td></tr>'+
+  '<tr><td>Luna resolved of deterministic remainder</td><td colspan="3">'+rates.cell(rates.artccLuna)+'</td></tr>'+
+  '</tbody></table></div>'
+ return '<h2>En-route conflict resolution</h2>'+
+  '<p>ZTL ARTCC management uses the replay geography. Terminal assignment is considered at or below 16,000 ft. Above 16,000 ft the modeled owner is ZTL ARTCC. Chart sector floors remain 0, 11,000, 13,000, 24,000, 30,000 and 35,000 ft. Enter and exit times follow those altitude thresholds on each simulated path.</p>'+
+  '<div class="scrollTable"><table><thead><tr><th>Archived ≥ 10,000 ft en-route episodes</th><th>Initial</th><th>Deterministic</th><th>Luna</th></tr></thead><tbody>'+
+  '<tr><td>Conflicts remaining</td><td>'+(initial!=null?fmt(initial):'—')+'</td><td>'+(combined!=null?fmt(combined):'—')+'</td><td>'+(luna!=null?fmt(luna):'—')+'</td></tr>'+
+  '<tr><td>Resolved from the previous stage</td><td>—</td><td>'+rates.cell(rates.detPct)+'</td><td>'+rates.cell(rates.lunaPct)+'</td></tr>'+
+  '<tr><td>Resolved from the initial plan</td><td>—</td><td>'+rates.cell(rates.detPct)+'</td><td>'+rates.cell(rates.lunaOverall)+'</td></tr>'+
+  '</tbody></table></div>'+
+  '<p>The deterministic agent is scored against the packed initial independent-route plan. Luna is scored against the deterministic remainder, then against the initial plan. Load the saved Luna run to fill the Luna column. No model call is made.</p>'+
+  live+
+  '<p>The ARTCC window scan keeps only intervals where both aircraft are in ZTL ARTCC. Initial independent-route tracks are not packed, so the initial baseline uses the archived ≥ 10,000 ft scan. These rates cannot establish actual separation outcomes.</p>'
+}
+export function terminalSummary(world){
+ const {fleet,review}=world
  const scan=(floor,key)=>fleet.scans['terminal/'+floor+'/'+key]
  const rows=[['ADS-B',scan(0,'real'),scan(10000,'real')],['Initial',fleet.stats.initial,fleet.initialHigh],['En route',fleet.stats.final,fleet.stats.high],['Combined',scan(0,'sim'),scan(10000,'sim')]]
  if(review)rows.push([title(review),review.scans['terminal/0/sim'],review.scans['terminal/10000/sim']])
@@ -72,7 +101,8 @@ export function terminalSummary({fleet,review}){
    ['≥ 10,000 ft',(_,s)=>count(s)],['Under 500 ft at ≥ 10,000 ft',(_,s)=>s.levels[2]],
    ['Aircraft-hours',s=>s.seconds/3600],['Per 100 aircraft-hours',s=>count(s)*360000/s.seconds]]
    .map(([k,fn])=>'<tr><td>'+k+'</td>'+cell(fn)+'</tr>').join('')+
-  '</table></div><p>Same traffic population including fixed background. Combined includes airport scheduling. '+clean(totals(review))+'. Ground intervals are excluded. These simulated episodes cannot establish actual violations.</p>'
+  '</table></div><p>Same traffic population including fixed background. Combined includes airport scheduling. '+clean(totals(review))+'. Ground intervals are excluded. These simulated episodes cannot establish actual violations.</p>'+
+  artccSummary(world)
 }
 
 function fallbackTable(flights,counts){
@@ -136,7 +166,7 @@ export function terminalControls(world,show){
  $('featured').textContent='Atlanta arrival'
  $('featured').title='Inspect a modeled Atlanta arrival'
  $('featured').setAttribute('aria-label',$('featured').title)
- $('mapNote').textContent='Gray · recorded background'
+ $('mapNote').textContent='ZTL ARTCC · 16,000 ft handoff'
  for(const id of ['agentButton','runDetails','trialTab','prevPlan','nextPlan','markKey'])$(id).hidden=true
  $('facility').setAttribute('aria-label','Airport or center')
  $('planList').previousElementSibling.textContent='Runway schedule · UTC'

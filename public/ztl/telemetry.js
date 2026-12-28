@@ -17,7 +17,15 @@ export function observation(path,t,o=defaults,markers=[],source='archive',accura
  const bad=reason=>({...meta,valid:false,reason,p:null})
  if(!a||!b||!Number.isFinite(t))return bad('outside track')
  if(!point(a)||!point(b))return bad('invalid position or altitude')
- if(markers.some(m=>m[0]>=a[0]&&m[0]<=b[0])||path[l+1]?.[0]===b[0]||!exact&&path[l-2]?.[0]===a[0])return bad('ambiguous report')
+ if(!Number.isFinite(gap)||gap<0||!exact&&(gap===0||b.breakBefore))return bad('discontinuous track')
+ if(source!=='model'&&markers.some(m=>m[0]>=a[0]&&m[0]<=b[0])||path[l+1]?.[0]===b[0]||!exact&&path[l-2]?.[0]===a[0])return bad('ambiguous report')
+ // A model vertex interval defines the trajectory. Receiver limits and
+ // reported accuracy belong only to original-world observation support.
+ if(source==='model'){
+  const p=exact?b:sample(path,t)
+  if(!point(p))return bad('invalid model interpolation')
+  return {...meta,valid:true,p,rate:gap?(b[3]-a[3])*60/gap:null,qualityKnown:true,nm:0,ft:0}
+ }
  if(gap>o.maxGap)return bad('gap')
  const nm=Math.hypot(a[1]-b[1],(a[2]-b[2])*Math.cos((a[1]+b[1])*Math.PI/360))*60
  if(!exact&&(gap<=0||nm*3600>gap*o.maxKt||Math.abs(a[3]-b[3])*60>gap*o.maxFpm))return bad('jump')

@@ -94,6 +94,9 @@ article+article .title svg,.sim{color:var(--green)}
 .mapKey #viewCount:before{background:var(--blue)}
 .mapKey .ground:before{background:#bdabc9}
 .mapKey .chosenKey:before{background:var(--amber)}
+.mapKey .artccKey:before,.mapKey .outsideKey:before{width:16px;height:0;border-radius:0;background:none}
+.mapKey .artccKey:before{border-top:2px solid var(--amber)}
+.mapKey .outsideKey:before{border-top:2px dotted #c4b48a}
 .presenting header,.presenting .mapTools>:not(#present,.space),.presenting #detail,.presenting .grip{display:none}
 .presenting .split{grid-template-columns:1fr}
 .presenting .mapTools{position:absolute;right:66px;top:5px;background:none;border:0;z-index:3}
@@ -123,6 +126,7 @@ article+article .title svg,.sim{color:var(--green)}
 .profile svg{width:100%;height:clamp(74px,10vh,125px);margin:12px 0 0;stroke:#324050;fill:none}
 .profile polyline{stroke:currentColor;stroke-width:2;vector-effect:non-scaling-stroke}
 .profile .sim{stroke-dasharray:5 3}
+.profile polyline.outside{stroke-dasharray:2 3;opacity:.72}
 #cursor{stroke:#ffcf8b;stroke-width:1.5}
 .profile time,.recent time{color:var(--mute);font-size:11px}
 #detail .flightActions{padding-block:12px}

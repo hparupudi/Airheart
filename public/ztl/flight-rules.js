@@ -6,7 +6,11 @@ import {category} from './coverage.js'
 import {retrieve,flightQuery} from './rule-rag.js'
 export const rules=['IFR','VFR','UNKNOWN']
 export const provenances=['verified','inferred','simulated','unknown']
-const airlineCall=/^[A-Z]{3}\d/
+// A three-letter designator also occurs on instruction and private flights.
+// Retain a scoped operator prior on missing types. Never override known GA
+// types solely because they share a callsign format with a carrier.
+const operators=/^(FDX|UPS|GTI|ABX|ATN|CKS|PAC|CLX|DHK|NCR|AJT|DAL|AAL|UAL|SWA|SKW|JBU|NKS|ASA|RPA|FFT|ENY|JIA|PDT|EDV|BAW|DLH|ACA|AAY|GJS|VXP|EJA|LXJ)\d/
+const commercial=f=>f.group==='airliner'||f.group==='cargo'||(!f.group||f.group==='other')&&operators.test(f.call||'')
 const nNumber=/^N[0-9]/
 export function rng(seed=1){
  let s=seed>>>0||1
@@ -59,9 +63,9 @@ function prior(feat){
  }
  if(feat.plan==='IFR'){ifr+=6;reasons.push('Filed flight-plan rule')}
  if(feat.plan==='VFR'){vfr+=6;reasons.push('Filed flight-plan rule')}
- if(feat.group==='airliner'||feat.group==='cargo'||airlineCall.test(feat.call||'')){
+ if(commercial(feat)){
   ifr+=6
-  reasons.push(feat.group==='cargo'?'Cargo callsign prior':'Scheduled airline/cargo type or callsign prior')
+  reasons.push(feat.group==='cargo'?'Cargo callsign prior':feat.group==='airliner'?'Airliner type prior':'Recognized operator prior')
  }
  if(feat.group==='jet'){
   ifr+=5;reasons.push('Business jet operations are modeled as IFR')
@@ -118,18 +122,15 @@ export function persist(flight,path,extra={}){
  const start=infer(flight,samples[0]||path?.[0],extra)
  const peak=samples.reduce((a,b)=>!a||b[3]>a[3]?b:a,null)
  const inClassA=samples.some(p=>p[3]>=18000&&p[3]<=60000)
- const airline=start.features.group==='airliner'||start.features.group==='cargo'||airlineCall.test(flight?.call||'')
+ const airline=commercial(start.features)
  let rule=start.rule,reasons=[...start.reasons],confidence=start.confidence
- if(airline){rule='IFR';reasons.push('Airline and cargo flights remain IFR from departure to arrival in this model');confidence=Math.max(confidence||0,0.93)}
- if(inClassA&&rule==='VFR'){
+ if(airline&&!start.verified){rule='IFR';reasons.push('Airline and cargo flights remain IFR from departure to arrival in this model');confidence=Math.max(confidence||0,0.93)}
+ if(!start.verified&&inClassA&&rule==='VFR'){
   rule='IFR';confidence=0.9
   reasons.push('Observed Class A occupancy is modeled as IFR; pickup is not inferred as a historical clearance')
  }
- if(inClassA&&rule!=='IFR'){
-  rule='IFR';confidence=0.9;reasons.push('Class A occupancy requires IFR for ordinary operations')
- }
  const transitions=[]
- for(const event of extra.events||[]){
+ for(const event of start.verified?[]:extra.events||[]){
   const next=applyTransition({rule,provenance:start.provenance,features:start.features},event)
   if(next.accepted){
    transitions.push(next.event)

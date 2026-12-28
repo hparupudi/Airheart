@@ -6,6 +6,8 @@
     "start": "node server.js",
     "test": "node --test tests/*.test.js",
     "build": "node scripts/static.js",
+    "predict": "node --max-old-space-size=6500 scripts/sector-predict.mjs",
+    "sectors": "node --max-old-space-size=6500 scripts/sector-study.mjs",
     "causal": "node scripts/causal.js"
   },
   "engines": {

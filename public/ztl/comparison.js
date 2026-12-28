@@ -1,3 +1,4 @@
+import {replaySnapshot} from './revisions.js'
 import {analyze} from './encounters.js'
 import {sample} from './sample.js'
 import {within} from './motion.js'
@@ -46,9 +47,9 @@ export function difference(real,sim){
 const cache=new WeakMap()
 export function comparison(world,notify=()=>{}){
  let task=cache.get(world)
- if(!task||task.review!==world.review||task.evidence!==world.separationEvidence){
-  const snapshot={...world,flights:world.flights.map(f=>({...f}))}
-  task={review:world.review,evidence:world.separationEvidence,subscribers:new Set(),message:'Preparing tracks…'}
+ const {key,world:snapshot}=replaySnapshot(world)
+ if(!task||task.review!==world.review||task.key!==key){
+  task={review:world.review,key,subscribers:new Set(),message:'Preparing tracks…'}
   cache.set(world,task)
   task.promise=(async()=>{
    const result={}

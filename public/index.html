@@ -28,7 +28,7 @@
    <button id="present" aria-label="Present airspace" title="Present airspace" aria-pressed="false"><i data-icon="maximize"></i></button>
   </div>
   <div id="maps"></div>
-  <div class="mapKey row"><span id="viewCount"></span><span class="ground">Ground</span><span class="chosenKey">Selected</span><span class="space"></span><span id="scopeNote"></span><span id="mapNote">ZTL high boundary</span></div>
+  <div class="mapKey row"><span id="viewCount"></span><span class="ground">Ground</span><span class="chosenKey">Selected</span><span class="artccKey">ARTCC solid</span><span class="outsideKey">Outside ARTCC dotted</span><span class="space"></span><span id="scopeNote"></span><span id="mapNote">ZTL ARTCC · 16,000 ft handoff</span></div>
  </section>
  <section id="trafficPage" data-pages="traffic" hidden></section>
  <section id="atc" data-pages="atc" hidden>
@@ -49,8 +49,7 @@
  <section id="alerts">
   <div class="pageHead"><h1>Conflicts</h1><span id="alertCount"></span></div>
   <div class="tools"><select id="alertSource" aria-label="Alert source"><option value="real">Recorded ADS-B</option><option value="sim">Simulation</option></select>
-   <select id="evalMode" aria-label="Evaluation mode"><option value="historical">Historical evidence</option><option value="inferred">Inferred simulation</option><option value="montecarlo">Monte Carlo</option></select>
-   <select id="alertKind" aria-label="Conflict definition" hidden><option value="open">Conflicts and unresolved</option><option value="conflict">Modeled conflicts</option><option value="unresolved">Unresolved</option><option value="cleared">Cleared by modeled rules</option><option value="all">All geometric encounters</option></select>
+   <select id="alertKind" aria-label="Conflict definition" hidden><option value="conflict">Supported conflicts</option><option value="flagged">Unsupported flags</option><option value="unresolved">All telemetry reviews</option><option value="open">Conflicts and reviews</option><option value="cleared">Cleared by modeled rules</option><option value="all">All geometric encounters</option></select>
    <select id="alertType" aria-label="Alert type"><option value="">Airborne &amp; surface</option><option value="air">Airborne</option><option value="surface">Surface</option></select>
    <label class="searchBox"><i data-icon="search"></i><input type="search" id="alertQuery" autocomplete="off" aria-label="Filter conflict pair" placeholder="Filter by callsign…"></label></div>
   <div class="tableWrap"><table><thead><tr><th>Onset UTC</th><th>Aircraft pair</th><th>Assessment</th><th>Range (NM)</th><th>Vertical (ft)</th><th>Span (s)</th></tr></thead><tbody id="alertRows"></tbody></table></div>

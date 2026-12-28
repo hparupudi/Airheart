@@ -1,6 +1,7 @@
 import {$,clean} from '../workspace.js'
 import {clock} from './sample.js'
 import {speaker} from './flight-history.js'
+import {enrouteRow} from './artcc.js'
 
 export function historyButton(row,flight){
  const [at,,kind,site,text]=row,el=document.createElement('button')
@@ -15,9 +16,9 @@ export function historyButton(row,flight){
 }
 
 export function showFlightLog(bundle,id,title,jump){
- const list=$('flightRows'),rows=bundle.byFlight.get(id)||[]
+ const list=$('flightRows'),rows=(bundle.byFlight.get(id)||[]).filter(row=>enrouteRow(row,bundle.flights,'sim'))
  $('logTitle').textContent=bundle.flights[id].call+' · Flight log'
- $('logSummary').textContent=title+' · Segment '+id+' · '+rows.length+' entries · UTC · Simulated radio'
+ $('logSummary').textContent=title+' · Segment '+id+' · '+rows.length+' ZTL ARTCC entries · UTC · Simulated radio'
  const frag=document.createDocumentFragment()
  for(const row of rows){
   const el=historyButton(row,bundle.flights[row[1]])

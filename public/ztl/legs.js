@@ -145,12 +145,17 @@ export function legDisplay(world,evidence){
  }
  return {legs,byId,buckets}
 }
-export function position(leg,key,t,estimates=true){
+export function position(leg,key,t,estimates=true,outside=false){
+ let held
  for(const span of leg.side[key].spans){
   const {path,estimate}=span
+  if(span.outside&&!outside)continue
   if(t<path[0][0]||t>path.at(-1)[0]||estimate&&!estimates)continue
   const rows=estimate?path:displayPath(path,key==='real')
   const r=displaySample(rows,t)
-  return {r,rows,estimate}
+  const hit={r,rows,estimate,outside:!!span.outside}
+  if(!span.outside)return hit
+  held??=hit
  }
+ return held
 }

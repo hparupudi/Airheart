@@ -9,13 +9,19 @@ Local air traffic research simulator for Node.js 22 or newer. No npm dependencie
 
 **Simulation only.** Do not use the displayed tracks, maneuvers, fuel estimates, restrictions or metrics for real flight operations. This app has no connection to aircraft or real ATC systems.
 
+## Predictive control
+
+In Atlanta Replay, open **Conflicts → Run predictive control** to run deterministic controllers locally with a 10-minute horizon and 15-second updates. Inspect the controller instructions, then restore the original simulation at any time. Recorded traffic supports forecasting only. Run `npm run predict -- /tmp/airheart-prediction 600 all` for the independent rescan. See [prediction results and limitations](docs/sector-replay.md#predictive-control).
+
 ## Separation research
+
+The Atlanta replay opens **Conflicts** in Sector replay for both ADS-B and simulation. It checks runway context across all 35 packaged towered airports. The default list shows conflicts with supported telemetry. Select **Unsupported flags** for shortfalls needing review, or **All telemetry reviews** for every unsupported episode, including advisory cases. Expand **Controller activity** for per-controller limits, peak aircraft counts and handoffs. Select a controller to see coordination partners. Run `npm run sectors -- /tmp/airheart-sectors` for the fixed-path comparison and guarded trajectory trials. See the [sector study](docs/sector-replay.md) for the assumptions, results and limits.
 
 Open **Conflicts** or **Analytics → Paired benchmark** for the common airborne comparison and separate operational assessment. Select an encounter time, then **Details** on the map. Flight logs also link to encounters. The archived planner objective and sampled dashboard retain their original definitions. No synchronized historical ATC clearances are available.
 
 See the [separation engine, dated FAA inventory and study](docs/separation-engine.md) for the evidence contract, uncertainty settings, validation limits and November 13 results. Run `node --max-old-space-size=6000 scripts/separation-study.mjs /tmp/airheart-study` to generate the analysis locally from the packaged data.
 
-Context-aware inferred and Monte Carlo modes are documented in [context-aware separation](docs/context-aware-separation.md). Historical findings remain verified-only. In inferred mode, every flight receives a modeled IFR or VFR assignment and every usable position receives an airspace class. Missing telemetry and other unverified facts are filled with labeled simulated values so each inferred encounter is either cleared or a modeled loss under the applicable IFR/VFR and airspace-class rule, with a simulated wake overlay for leader, path, relative altitude and table. Run `node --max-old-space-size=6000 scripts/context-benchmark.mjs /tmp/airheart-context` to classify the same November 13 trajectories under the upgraded modes.
+The offline inferred and Monte Carlo comparisons are documented in [context-aware separation](docs/context-aware-separation.md). Historical findings remain verified-only. In inferred mode, every flight receives a modeled IFR or VFR assignment and every usable position receives an airspace class. Missing telemetry and other unverified facts are filled with labeled simulated values so each inferred encounter is either cleared or a modeled loss under the applicable IFR/VFR and airspace-class rule, with a simulated wake overlay for leader, path, relative altitude and table. Run `node --max-old-space-size=6000 scripts/context-benchmark.mjs /tmp/airheart-context` to classify the same November 13 trajectories under the upgraded modes.
 
 ## Start
 

@@ -6,6 +6,7 @@ import {clock} from './sample.js'
 import {persist} from './flight-rules.js'
 import {lookup} from './airspace.js'
 import {flightWeather} from './weather.js'
+import {describeWindows,enrouteRow} from './artcc.js'
 
 const sources=['real','sim']
 function extent(f){
@@ -18,9 +19,9 @@ function profile(f){
  for(const key of sources)for(const span of f.side[key].spans)if(!span.estimate)for(const r of span.path)top=Math.max(top,r[3]||0)
  if(!top||min===max)return ''
  const ceiling=Math.ceil(top/5000)*5000
- const lines=sources.flatMap(key=>f.side[key].spans.filter(s=>!s.estimate).map(({path})=>{
+ const lines=sources.flatMap(key=>f.side[key].spans.filter(s=>!s.estimate).map(({path,outside})=>{
   const points=path.map(r=>[(300*(r[0]-min)/(max-min)).toFixed(2),(80-78*(r[3]||0)/ceiling).toFixed(2)].join(','))
-  return '<polyline class="'+key+'" points="'+points.join(' ')+'"/>'
+  return '<polyline class="'+key+(outside?' outside':'')+'" points="'+points.join(' ')+'"/>'
  }))
  return `<div class="profile"><h3>Altitude profile</h3><small>${fmt(ceiling)} ft</small>
  <svg viewBox="0 0 300 84" preserveAspectRatio="none" role="img" aria-label="Recorded and simulated altitude over the flight leg">
@@ -39,7 +40,7 @@ export function inspector({showOperation,now,read,estimate,estimates,showMap,rep
   }
   const ids=f.parts.map(p=>p.id)
   const bundle=history(),{byFlight}=bundle
-  events=[...new Set(ids.flatMap(id=>byFlight.get(id)||[]))].sort((a,b)=>a[0]-b[0])
+  events=[...new Set(ids.flatMap(id=>byFlight.get(id)||[]))].filter(row=>enrouteRow(row,flights,'sim')).sort((a,b)=>a[0]-b[0])
   const describe=k=>{
    const {ends,notes}=f.side[k]
    return clean([ends.join(' → '),...notes].join(' · '))
@@ -57,6 +58,7 @@ export function inspector({showOperation,now,read,estimate,estimates,showMap,rep
    ${terminalInfo(f)}
    ${f.reviewed?'<small class="segmentInfo">Verified change · '+clean(f.reviewed.reason)+'</small>':''}
    <small class="segmentInfo">${f.utc} UTC · Segment${ids.length>1?'s':''} ${ids.join(', ')}</small>
+   <small class="segmentInfo">ZTL ARTCC · ADS-B ${clean(describeWindows(f.side.real.windows))} · Plan ${clean(describeWindows(f.side.sim.windows))}</small>
    <small class="segmentInfo" id="ruleContext"></small>
    <div class="endpointsInfo"><div><b class="real">ADS-B</b> ${describe('real')}</div><div><b class="sim">${sourceName}</b> ${describe('sim')}</div>
    <span id="estimatedNow"></span></div>

@@ -47,6 +47,7 @@ function save(label,raw,events,classified=true){
  const closest=events.reduce((a,b)=>a.slant<=b.slant?a:b)
  const archived=label==='A'||label==='B'
  const row={label,aircraft,segments:flights.length,hours:+(raw.seconds/3600).toFixed(3),raw:events.length,
+  hits:archived?null:s.hits,inside:archived?null:s.common.inside||0,runway_review:archived?null:s.runwayReview,
   ...Object.fromEntries(classes.map(k=>[k,classified?s.counts[k]:null])),
   marginal:s.common.marginal||0,median_s:s.median,min_raw_cpa_nm:closest.horizontal,raw_simultaneous_ft:closest.verticalFt,
   min_supported_cpa_nm:archived?null:s.closest?.[0],simultaneous_ft:archived?null:s.closest?.[1],
@@ -63,11 +64,16 @@ function save(label,raw,events,classified=true){
  if(['F','Plan','Luna'].includes(label)){
   csv(label,events.map(e=>({ids:e.ids.join('/'),callsigns:e.callsigns.join('/'),start:e.start,end:e.end,duration:e.duration,
    closest:e.t,nm:e.horizontal,ft:e.verticalFt,min_nm:e.minH,min_ft:e.minV,max_gap:e.maxGap,supported:e.supported,
+   hits:e.hits,track_sources:e.aircraft.map(p=>p.quality.source).join('/'),runway_warnings:e.runwayWarnings.join(' / '),
    common:e.common,classification:e.assessment.classification,reason:e.assessment.rationale,issues:e.issues.join('/'),
    facility_hints:e.aircraft.map(p=>p.facility).join('/'),airspace:e.aircraft.map(p=>p.airspace).join('/'),
    rules:e.assessment.rules.join('/'),sources:(e.assessment.sources.length?e.assessment.sources:e.screenSources).join('/')})))
  }
 }
+csv('runway-checks',flights.flatMap(f=>(f.runwayChecks||[]).map((check,i)=>({
+ id:f.id,call:f.call,at:f.terminal.events[i].at,runway:check.key,cycle:check.cycle,status:check.status,
+ threshold_lat:check.threshold?.[0],threshold_lon:check.threshold?.[1]
+}))))
 const scan=(key,scenario,continuous)=>evaluate(flights.map(f=>({...f,start:0,end:86400})),key,airports,{floor:-Infinity,scenario,continuous})
 async function original(label,key){
  const original=await scan(key,'terminal',false)

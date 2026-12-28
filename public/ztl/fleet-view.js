@@ -1,9 +1,12 @@
+import {controlPanel} from './sector-control-view.js'
+import {runSectors,sectorReport} from './sector-view.js'
 import {comparison} from './comparison.js'
-import {results,badge,modeledNames} from './separation-view.js'
-import {overlay,monteCarlo,transitionMatrix,listed} from './modes.js'
-import {terminalSummary,terminalReport} from './terminal-view.js'
+import {results,badge} from './separation-view.js'
+import {listed} from './modes.js'
+import {terminalSummary,terminalReport,artccSummary} from './terminal-view.js'
 import {title,totals} from './fleet-review-view.js'
 import {segmentKey,coverage} from './coverage.js'
+import {enroutePair} from './artcc.js'
 import {clock,pos,sample} from './sample.js'
 import {distance} from '../engine.js'
 import {$,clean,fmt,put} from '../workspace.js'
@@ -30,6 +33,7 @@ export function applyFleet(flights,log,airports,ring,archive,fleet){
   f.realStats=metrics(f.real)
   f.route=plan.route||[]
   f.sim=plan.path||f.real
+  f.simSource=plan.path?'model':'archive'
   f.simStats=plan.path?metrics(f.sim):f.realStats
   f.times[2]=f.sim[0][0];f.times[3]=f.sim.at(-1)[0]
   if(plan.reason)continue
@@ -63,7 +67,7 @@ export function fleetReport(f,world){
  if(world.fleet.terminal)return terminalReport(f,world)
  if(!f){
   const plans=world.fleet.entries.filter(p=>p.path)
-  $('daily').innerHTML=summary(world)+'<h2>Route coverage</h2><p>'+fmt(world.display.legs.length)+' legs · '+fmt(world.flights.length)+' segments</p><p>'+fmt(plans.length)+' independently routed segments · '+fmt(plans.filter(p=>p.changed).length)+' revised for traffic · '+fmt(world.flights.length-plans.length)+' recorded background segments.</p>'+
+  $('daily').innerHTML=summary(world)+artccSummary(world)+'<h2>Route coverage</h2><p>'+fmt(world.display.legs.length)+' legs · '+fmt(world.flights.length)+' segments</p><p>'+fmt(plans.length)+' independently routed segments · '+fmt(plans.filter(p=>p.changed).length)+' revised for traffic · '+fmt(world.flights.length-plans.length)+' recorded background segments.</p>'+
    '<p>Routes use FAA fixes, navaids, published airway links and modeled direct legs. Nominal aircraft profiles and forecast winds determine timing. Airport reference points approximate flight endpoints. Airway labels require compatible modeled altitudes. Airport procedures, taxi and fuel are not modeled.</p>'
   return
  }
@@ -104,14 +108,18 @@ export function fleetControls(world,ui,show){
  return examples.find(f=>f.route.some(r=>r[4]!=='DCT'))||examples[0]||plans[0]
 }
 
-export function fleetConflicts(world,ui,jump){
- const {flights,fleet}=world
+export function fleetConflicts(world,ui,jump,refresh){
+ const prediction=controlPanel(world,refresh,jump)
+ const {flights}=world
  let cache,loading,revision=0,modeledCache={}
  function update(){
   revision++
+  prediction.clear()
+  pending=null
+  page=0
   cache=loading=null
   modeledCache={}
-  $('alertSource').options[1].text=title(world.review)
+  $('alertSource').options[1].text=title(world.review)+(world.control?' · predictive':'')
   $('conflictReport').replaceChildren()
   list()
  }
@@ -120,6 +128,7 @@ export function fleetConflicts(world,ui,jump){
   const stamp=revision
   const status=s=>{
    if(stamp!==revision)return
+   $('alertRows').onclick=null
    $('alertCount').textContent=s
    $('alertRows').innerHTML='<tr><td colspan="6">Computing full-day encounters locally…</td></tr>'
   }
@@ -149,90 +158,103 @@ export function fleetConflicts(world,ui,jump){
  $('alertType').after(group)
  $('alertQuery').style.width='178px'
  $('alertType').replaceChildren(new Option('All altitudes',''),new Option('Below 10,000 ft at closest point','low'),new Option('Both ≥ 10,000 ft at closest point','high'))
- $('alertSource').options[1].text=title(world.review)
+ $('alertSource').options[1].text=title(world.review)+(world.control?' · predictive':'')
  $('alertSource').value='sim'
   $('alertRows').closest('table').querySelector('th').textContent='Closest UTC'
- const modeSelect=$('evalMode')
  const kindSelect=$('alertKind')
- function modeledList(key,mode){
-  const id=key+'/'+mode
-  if(!modeledCache[id])modeledCache[id]=overlay({events:cache[key]},world,key,mode,13)
-  return modeledCache[id]
- }
- function modeledOf(e,key,index){
-  const mode=modeSelect?.value||'historical'
-  if(mode==='historical')return e
-  const modeled=modeledList(key,mode).rows[index]
-  return {...e,assessment:{...e.assessment,classification:modeled.classification},modeled}
+ kindSelect.hidden=false
+ let pending=null
+ function waiting(key){
+  if(modeledCache[key])return false
+  if(pending?.key===key&&pending.stamp===revision)return true
+  const task=pending={key,stamp:revision}
+  const current=()=>task===pending&&revision===task.stamp&&$('alertSource').value===key
+  $('alertRows').onclick=null
+  $('alertRows').innerHTML='<tr><td colspan="6">Computing sector replay…</td></tr>'
+  $('conflictReport').textContent='Coordinating positions and checking terminal procedures…'
+  $('alertCount').textContent='Preparing sector replay…'
+  $('alertPrev').disabled=$('alertNext').disabled=true
+  setTimeout(async()=>{
+   try{
+    if(!current())return
+    const result=await runSectors(cache[key],world,key,current)
+    if(!result||!current())return
+    modeledCache[key]=result
+    showReport()
+    list()
+   }catch(error){
+    if(!current())return
+    console.error(error)
+    $('alertCount').textContent='Sector replay unavailable'
+    $('alertRows').innerHTML='<tr><td colspan="6"><button>Retry sector replay</button></td></tr>'
+    $('alertRows').querySelector('button').onclick=()=>list()
+    $('conflictReport').textContent='Retry to recompute controller assignments.'
+   }finally{if(pending===task)pending=null}
+  },0)
+  return true
  }
  function showReport(){
   if(!cache?.result)return
-  const mode=modeSelect?.value||'historical'
-  if(kindSelect)kindSelect.hidden=mode==='historical'
-  let extra=''
-  if(mode!=='historical'){
-   const key=$('alertSource').value
-   const modeled=mode==='montecarlo'?monteCarlo(cache.result[key],world,key):overlay(cache.result[key],world,key,mode)
-   extra='<h3>Modeled '+mode+'</h3><p>'+(mode==='montecarlo'?clean(modeled.note):'Simulated classification on unchanged trajectories. Historical counts stay in the table above.')+'</p>'
-   if(mode!=='montecarlo'){
-    extra+='<table><tbody>'+
-     '<tr><th>Modeled conflicts</th><td>'+fmt(modeled.roles.conflict)+'</td></tr>'+
-     '<tr><th>Unresolved</th><td>'+fmt(modeled.roles.unresolved)+'</td></tr>'+
-     '<tr><th>Cleared by modeled rules</th><td>'+fmt(modeled.roles.cleared)+'</td></tr>'+
-     '<tr><th>Geometric encounters</th><td>'+fmt(modeled.events)+'</td></tr></tbody></table>'
-    extra+='<p>A modeled conflict violates the applicable IFR or VFR rule for the occupied airspace class. Advisory, sequencing, no-obligation and modeled-compliant encounters are cleared. Missing telemetry, mixed classes, RVSM, wake category and target resolution are filled with modeled values so every inferred encounter is either cleared or a modeled loss. Collision risk remains the 5 NM / 1,000 ft geometric screen.</p>'
-   }
-   const counts=mode==='montecarlo'?modeled.distribution:modeled.counts
-   extra+='<table><tbody>'+Object.entries(counts).map(([k,v])=>'<tr><th>'+clean(modeledNames[k]||k)+'</th><td>'+(typeof v==='object'?('median '+fmt(v.median)+' · '+fmt(v.min)+'–'+fmt(v.max)):fmt(v))+'</td></tr>').join('')+'</tbody></table>'
-   if(mode!=='montecarlo')extra+='<details><summary>Historical to modeled transitions</summary><p>'+clean(JSON.stringify(transitionMatrix(cache.result[key],modeled)))+'</p></details>'
-  }
-  $('conflictReport').innerHTML=results(cache.result,world)+extra+'<details><summary>Archived planner comparison</summary>'+summary(world)+'</details>'
+  const key=$('alertSource').value
+  if(waiting(key))return
+  prediction.display(key,modeledCache[key])
+  $('conflictReport').innerHTML=sectorReport(modeledCache[key])+results(cache.result,world)
  }
- $('alerts').querySelector('.pager').firstChild.textContent='Continuous episodes'
  function list(){
   if(ui.page!=='conflicts')return
   if(!cache)return load()
   const key=$('alertSource').value
-  const mode=modeSelect?.value||'historical'
-  const kind=mode==='historical'?'all':(kindSelect?.value||'open')
+  if(waiting(key))return
+  const kind=kindSelect.value
   const query=$('alertQuery').value.toUpperCase().trim(),type=$('alertType').value
-  const modeled=mode==='historical'?null:modeledList(key,mode)
+  const modeled=modeledCache[key]
   const hits=[]
   cache[key].forEach((e,i)=>{
+   if(!enroutePair(e,flights,key))return
    if(group.value&&(group.value==='fixed')!==e.ids.every(id=>!!flights[id].fleet.reason))return
    if(type&&type!==(e.ids.some(id=>sample(flights[id][key],e.t)?.[3]<10000)?'low':'high'))return
    if(!e.ids.some(id=>flights[id].search.includes(query)))return
-   if(modeled&&!listed(modeled.rows[i].classification,kind))return
+   const row=modeled.rows[i]
+   if(kind==='flagged'){
+    if(row.classification!=='INSUFFICIENT_TELEMETRY'||row.rawClassification!=='MODELED_SHORTFALL')return
+   }else if(!listed(row.classification,kind))return
    hits.push({e,i})
   })
   const pages=Math.max(1,Math.ceil(hits.length/50))
   page=Math.min(page,pages-1)
   const rows=hits.slice(page*50,page*50+50)
   $('alertRows').innerHTML=rows.map(({e,i})=>{
-   const shown=modeledOf(e,key,i)
    return '<tr><td><button>'+clock(e.t)+'</button></td><td>'+e.ids.map(id=>clean(flights[id].call)).join(' / ')+
-   '</td><td>'+badge(shown)+'</td><td>'+e.horizontal.toFixed(2)+'</td><td>'+fmt(e.verticalFt)+'</td><td>'+fmt(e.duration)+'</td></tr>'
+   '</td><td>'+badge({assessment:modeled.rows[i]})+'</td><td>'+e.horizontal.toFixed(2)+'</td><td>'+fmt(e.verticalFt)+'</td><td>'+fmt(e.duration)+'</td></tr>'
   }).join('')||
-    '<tr><td colspan="6" class="empty">No matches. Change the conflict definition, altitude or callsign filter.</td></tr>'
+    '<tr><td colspan="6" class="empty">No ZTL ARTCC conflicts match. Change the conflict definition or callsign filter.</td></tr>'
   $('alertRows').onclick=ev=>{
    const hit=rows[ev.target.closest('tr')?.sectionRowIndex]
-   if(hit)jump(hit.e,key)
+   if(hit)jump({...hit.e,sectorResult:modeled.rows[hit.i]},key)
   }
   $('alertRows').closest('.tableWrap').scrollTop=0
-  const geometric=cache[key].length
-  const label=mode==='historical'?fmt(hits.length)+' episodes':
-   kind==='all'?fmt(hits.length)+' geometric encounters':
-   kind==='conflict'?fmt(hits.length)+' modeled conflicts':
-   kind==='unresolved'?fmt(hits.length)+' unresolved':
+  const geometric=cache[key].filter(e=>enroutePair(e,flights,key)).length
+  const label=kind==='all'?fmt(hits.length)+' geometric encounters':
+   kind==='conflict'?fmt(hits.length)+' supported modeled conflicts':
+   kind==='flagged'?fmt(hits.length)+' unsupported flags':
+   kind==='unresolved'?fmt(hits.length)+' telemetry reviews':
    kind==='cleared'?fmt(hits.length)+' cleared by modeled rules':
-   fmt(hits.length)+' conflicts and unresolved'
-  put($('alertCount'),label+(mode==='historical'?'':' · '+fmt(geometric)+' geometric'))
+   fmt(hits.length)+' conflicts and reviews'
+  put($('alertCount'),label+' · '+fmt(geometric)+' geometric')
   put($('alertPage'),(page+1)+' / '+pages)
   $('alertPrev').disabled=!page;$('alertNext').disabled=page+1>=pages
-  $('alerts').querySelector('.pager').firstChild.textContent=mode==='historical'?'Continuous episodes':'Rule-based '+kind
+  $('alerts').querySelector('.pager').firstChild.textContent='Sector replay'
  }
- for(const id of ['alertSource','alertType','alertQuery','pairGroup','evalMode','alertKind'])if($(id))$(id).oninput=()=>{page=0;showReport();list()}
+ for(const id of ['alertSource','alertType','alertQuery','pairGroup','alertKind'])$(id).oninput=()=>{
+  page=0
+  if(id==='alertSource'){
+   pending=null
+   prediction.clear()
+   showReport()
+  }
+  list()
+ }
  $('alertPrev').onclick=()=>{page--;list()}
  $('alertNext').onclick=()=>{page++;list()}
- return {list,update}
+ return {list,update,resetControl:prediction.reset}
 }
