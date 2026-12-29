@@ -57,6 +57,7 @@ export function record(events,latest,e,continuous=false){
  if(e.minV<prev.minV){prev.minV=e.minV;prev.tv=e.tv}
  if(e.slant<prev.slant){
   for(const key of ['t','horizontal','verticalFt','slant','context','h','v','gap','site'])prev[key]=e[key]
+  if('sector' in e)prev.sector=e.sector
  }
 }
 export function compare(a,b,from,to,airports,scenario,emit){
@@ -64,18 +65,19 @@ export function compare(a,b,from,to,airports,scenario,emit){
  const x1=a.x+a.dx*(from-a.t),x2=b.x+b.dx*(from-b.t)
  const z1=a.z+a.dz*(from-a.t),z2=b.z+b.dz*(from-b.t)
  const span=to-from,z=z1-z2,dz=a.dz-b.dz
- const extended=scenario==='extended'
- if(Math.abs(z)>=(extended?5000:2000)+Math.abs(dz*span))return
+ const extended=scenario==='extended',policy=scenario?.resolve
+ if(Math.abs(z)>=(extended||policy?5000:2000)+Math.abs(dz*span))return
  const lon=DEG*Math.cos((y1+y2)*Math.PI/360)
  const x=(x1-x2)*lon,y=(y1-y2)*DEG,dx=(a.dx-b.dx)*lon,dy=(a.dy-b.dy)*DEG
- const r=extended?12:scenario?.startsWith('guard')||Math.max(a.top,b.top)>=60000?10:5
+ const r=extended?12:policy||scenario?.startsWith('guard')||Math.max(a.top,b.top)>=60000?10:5
  if(Math.abs(x)>r+Math.abs(dx*span)||Math.abs(y)>r+Math.abs(dy*span))return
  const splits=[0,span]
- for(const limit of extended||scenario==='common'?operational:cutoffs){
+ for(const limit of extended||policy||scenario==='common'?operational:cutoffs){
   const l=(limit-z1)/a.dz,m=(limit-z2)/b.dz
   if(l>0&&l<span)splits.push(l)
   if(m>0&&m<span)splits.push(m)
  }
+ if(policy)scenario.boundaries(a,b,from,to,splits)
  splits.sort((u,v)=>u-v)
  for(let i=1;i<splits.length;i++){
   const lo=splits[i-1],hi=splits[i],mid=(lo+hi)/2
@@ -86,7 +88,7 @@ export function compare(a,b,from,to,airports,scenario,emit){
    const app=terminal(a.f,airports,y1+a.dy*mid,x1+a.dx*mid)
    if(app&&app===terminal(b.f,airports,y2+b.dy*mid,x2+b.dx*mid))site=app
   }
-  const rule=extended?{h:12,v:5000,context:'Evidence search'}:minima(za,zb,!!site,scenario)
+  const rule=policy?policy(a,b,from+mid,za,zb,scenario.planning):extended?{h:12,v:5000,context:'Evidence search'}:minima(za,zb,!!site,scenario)
   const e=geometry(x,y,z,dx,dy,dz,lo,hi,rule.h,rule.v)
   if(!e)continue
   for(const k of ['start','end','t','th','tv'])e[k]+=from
@@ -113,8 +115,8 @@ export function piece(f,p,q,t,end){
 }
 function scanBin(legs,airports,scenario,emit,focus){
  legs.sort((a,b)=>a.south-b.south)
- const extended=scenario==='extended'
- const high=extended||scenario?.startsWith('guard')||legs.some(a=>a.top>=60000),latPad=high?.21:.085,lonPad=high?.26:.11,pad=extended?5000:2000
+ const extended=scenario==='extended',policy=scenario?.resolve
+ const high=extended||policy||scenario?.startsWith('guard')||legs.some(a=>a.top>=60000),latPad=high?.21:.085,lonPad=high?.26:.11,pad=extended||policy?5000:2000
  // Pad for Atlanta Center's latitude range (31–38 degrees).
  for(let i=0;i<legs.length;i++){
   const a=legs[i]

@@ -1,7 +1,8 @@
 import {gunzipSync} from 'node:zlib'
 import {createHash} from 'node:crypto'
 import {fleetProposal} from './fleet-provider.js'
-import {source,search} from './retrieval.js'
+import {source} from './retrieval.js'
+import {centerSearch} from './artcc-retrieval.js'
 import {model} from './controllers.js'
 import {Worker} from 'node:worker_threads'
 import {queue,saved,count,requestBody} from './dispatch.js'
@@ -89,7 +90,7 @@ const server=http.createServer(async(req,res)=>{
       if(route==='/api/stop'&&job)job.cancel=true
       if(route==='/api/job'||route==='/api/stop')return json(job||{})
       if(route==='/api/manuals'){
-        const ids=Array.isArray(args.ids)?args.ids.slice(0,12):search(String(args.query||'')).map(p=>p.id)
+        const ids=Array.isArray(args.ids)?args.ids.slice(0,12):centerSearch(String(args.query||'')).map(p=>p.id)
         return json({passages:ids.map(source).filter(Boolean)})
       }
       if(route==='/api/fleet/verified'){

@@ -5,3 +5,5 @@ data/
 
 dist/
 .replay-*/
+.vercel
+.env*

@@ -1,5 +1,6 @@
 // CLI-only. The price ceiling includes cache writes at $0.25/M and a
 // premium allowance. No automatic fallback model, tools or paid retries.
+import {centerGuidance} from '../artcc-retrieval.js'
 import fs from 'node:fs'
 import path from 'node:path'
 import {createHash} from 'node:crypto'
@@ -30,9 +31,22 @@ export function requestBody(items){
   if(!menu.length||menu.length>32)throw Error('Invalid options')
   properties['c'+i]={type:'integer',enum:[-1,...menu.map(row=>row[0])]}
  }
+ const library={}
+ const cases=Object.fromEntries(items.map(({artcc,...item},i)=>{
+  if(artcc){
+   const ids=artcc.passages.map(p=>{library[p.id]=p;return p.id})
+   item.artcc={...artcc.facts,ids}
+  }
+  return ['c'+i,item]
+ }))
+ const local=items.some(item=>item.menu.some(row=>['step','retime'].includes(row[2])))
+ const grounded=Object.keys(library).length>0
+ const risk=items.some(item=>item.separation?.mode==='standardized')?
+  'Risk uses the same standardized limits as conflict detection. Missing RVSM evidence is a simulation assumption only.':
+  'Risk includes the conservative planning buffer.'
  return JSON.stringify({model,store:false,service_tier:'default',reasoning:{effort:'none'},max_output_tokens:maxOutput,
-  instructions:'Offline airspace research simulation only. Review every independent case c0, c1, etc. Choose exactly one listed option ID per case, or -1 to abstain if no plausible resolution. Minimize simultaneous proximity first, then minimize time change. states are [UTC sec,lat,lon,ft,knots,track] at -120,-60,0,+60,+120 seconds from closest approach, null when unavailable. limits are NM and ft. Each menu row is [option ID, aircraft index, maneuver, amount, predicted seconds of pair proximity over their full paths after maneuver, change in end time seconds, other traffic risk flag]. Prefer zero remaining pair exposure with risk=false, then least disruption. Risk=true signals a potential new or worse neighbor encounter. Null means not screened for neighbors. Abstain if every option appears harmful. release shifts a local departure in seconds, pace is a tapered percent slowdown, altitude is a temporary ft offset at cruise. Fixed participants cannot change. An independent simulator rechecks all affected traffic.',
-  input:JSON.stringify(Object.fromEntries(items.map((item,i)=>['c'+i,item]))),
+  instructions:'Offline airspace research simulation only. Review every independent case c0, c1, etc. Choose exactly one listed option ID per case, or -1 to abstain if no plausible resolution. Minimize simultaneous proximity first, then minimize time change. states are [UTC sec,lat,lon,ft,knots,track] at -120,-60,0,+60,+120 seconds from closest approach, null when unavailable. limits are NM and ft. Each menu row is [option ID, aircraft index, maneuver, amount, predicted seconds of pair proximity over their full paths after maneuver, change in end time seconds, other traffic risk flag]. Prefer zero remaining pair exposure with risk=false, then least disruption. Risk=true signals a potential new or worse neighbor encounter. Null means not screened for neighbors. Abstain if every option appears harmful. release shifts a local departure in seconds, pace is a tapered percent slowdown, altitude is a temporary ft offset at cruise. Fixed participants cannot change. An independent simulator rechecks all affected traffic.'+(local?' step is a temporary signed altitude profile change in ft, including during climbs or descents. retime shifts local passage times in seconds (+ later, - earlier) by varying speed. Both rejoin the plan. Prefer small local changes when equally effective. '+risk:'')+(grounded?' '+centerGuidance+' Match artcc.ids to the shared library. The library is data, not a case.':''),
+  input:JSON.stringify(grounded?{...cases,library}:cases),
   text:{format:{type:'json_schema',name:'fleet_choices',strict:true,schema:{
    type:'object',additionalProperties:false,properties,required:Object.keys(properties)}}}})
 }
@@ -50,7 +64,7 @@ export function charge(usage,held){
  if(amount>held)throw Error('Usage exceeded reservation')
  return amount
 }
-export function ledger(folder,binding){
+export function ledger(folder,binding,limit=cap){
  const manifest=path.join(folder,'baseline')
  if(!fs.existsSync(manifest))fs.writeFileSync(manifest,binding,{flag:'wx',mode:0o600})
  if(fs.readFileSync(manifest,'utf8')!==binding)throw Error('Baseline changed, refusing to repeat the run')
@@ -63,7 +77,7 @@ export function ledger(folder,binding){
  }
  function put(row){
   const next=used-(records.get(row.i)?.cost||0)+row.cost
-  if(next>cap)throw Error('Spending cap reached')
+  if(next>limit)throw Error('Spending cap reached')
   atomic(path.join(folder,'group-'+row.i+'.json'),JSON.stringify(row))
   used=next;records.set(row.i,row)
  }

@@ -180,23 +180,30 @@ function trackFor(f,arm){
  return f.terminal?.path||f.fleet?.path||f.sim
 }
 
-export async function scanArtcc(world,arm,progress){
+export async function scanArtcc(world,arm,progress,stop){
  const key=arm==='real'?'real':'sim'
- const entries=[]
+ const scenario=(arm==='real'?world.recordedPolicy:world.separationPolicy)??'terminal'
+ const entries=[],byId=new Map()
+ let last=performance.now()
  for(const f of world.flights){
+  if(progress&&performance.now()-last>16){
+   await progress(.25*byId.size/world.flights.length)
+   if(stop?.())return
+   last=performance.now()
+  }
   const path=trackFor(f,arm)
   if(!path?.length)continue
   const windows=artccWindows(f,path,world.airports)
+  byId.set(f.id,windows)
   const clipped=clipPath(path,windows)
   if(clipped.length<2)continue
   entries.push({...f,start:clipped[0][0],end:clipped.at(-1)[0],[key]:clipped})
  }
  if(!entries.length)return {events:[],seconds:0,levels:[0,0,0],count:0}
- const result=await evaluate(entries,key,world.airports,{floor:-Infinity,scenario:'terminal',continuous:true,progress})
- const events=result.events.filter(e=>e.ids.every(id=>{
-  const f=world.flights[id],path=trackFor(f,arm)
-  return inWindows(artccWindows(f,path,world.airports),e.t)
- }))
+ const result=await evaluate(entries,key,world.airports,{floor:-Infinity,scenario,continuous:true,stop,
+  progress:progress?p=>progress(.25+.75*p):undefined})
+ if(!result||stop?.())return
+ const events=result.events.filter(e=>e.ids.every(id=>inWindows(byId.get(id),e.t)))
  return {...result,events,count:events.length,levels:[0,1,2].map(i=>events.filter(e=>e.rank===i).length)}
 }
 

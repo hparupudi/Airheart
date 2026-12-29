@@ -112,7 +112,8 @@ test('Full day reproduces the residual queue and sends one request per edge case
    const body=JSON.parse(init.body)
    assert.equal(body.model,model);assert.equal(body.store,false)
    assert.ok(body.instructions.includes(e.site+' '+kind))
-   assert.match(body.instructions,/7110.65BB/);assert.match(body.instructions,/3120.4S/)
+   if(kind==='ARTCC')assert.match(body.instructions,/ARTCC research only/)
+   else{assert.match(body.instructions,/7110.65BB/);assert.match(body.instructions,/3120.4S/)}
    const data=JSON.parse(body.input)
    assert.equal(data.length,1);assert.equal(data[0].aircraft.length,2)
    assert.ok(data[0].failed.length)
@@ -125,7 +126,11 @@ test('Full day reproduces the residual queue and sends one request per edge case
    assert.equal(fields.actions.items.properties.effect.enum,undefined)
    assert.ok(data[0].movementWindows)
    const {passages,details}=data[0]
-   for(const prefix of ['ATC-','TRN-'])assert.ok(passages.some(p=>p.id.startsWith(prefix)&&p.excerpt))
+   if(kind==='ARTCC'){
+    assert.ok(passages.every(p=>p.id.startsWith('ZTL-')&&p.excerpt))
+    assert.ok(passages.some(p=>p.paragraph==='5-5-4d1–2'&&p.excerpt.includes('ERAM')))
+    assert.ok(data[0].artcc.missing.includes('flight rules'))
+   }else for(const prefix of ['ATC-','TRN-'])assert.ok(passages.some(p=>p.id.startsWith(prefix)&&p.excerpt))
    assert.ok(details.weather.every(w=>w.ageSec===null||w.ageSec>=0&&w.ageSec<=5400))
    return response([{...packet,actions:[{...action,effect:'special coordination'}],
     citationIds:[passages[0].id,'bogus']}])

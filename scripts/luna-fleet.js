@@ -1,5 +1,5 @@
 // Offline 13 Nov ZTL review. No network unless explicitly invoked with
-// --execute --cap-usd=10. Model outputs select only local menu indices.
+// --artcc --execute or legacy --execute --cap-usd=10. Menu indices only.
 import fs from 'node:fs'
 import path from 'node:path'
 import {parseEnv} from 'node:util'
@@ -9,15 +9,18 @@ import {gzipSync,gunzipSync} from 'node:zlib'
 import assert from 'node:assert/strict'
 import {applyFleet} from '../public/ztl/fleet-view.js'
 import {restoreStops} from '../public/ztl/motion.js'
-import {enrich,compare,piece} from '../public/ztl/benchmark.js'
-import {context,identity,candidate,noHarm,verify} from '../public/ztl/fleet-review.js'
+import {packet,groundedPacket,centerPair} from './fleet-packet.js'
+import {useAtlantaAirspace} from '../public/ztl/geography.js'
+import {enrich} from '../public/ztl/benchmark.js'
+import {identity,noHarm,verify} from '../public/ztl/fleet-review.js'
 import {reservations,fleetScan} from './fleet-optimize.js'
 import {digest,lock,ledger,atomic,sendGroup,requestBody,reserve} from './luna-budget.js'
 
 const root=fileURLToPath(new URL('../',import.meta.url))
-const folder=path.join(root,'data','fleet-luna-20261113-v1')
-const args=process.argv.slice(2),paid=args.includes('--execute')
-if(paid&&args.join(' ')!=='--execute --cap-usd=10')throw Error('Explicit $10 authorization required')
+const rag=process.argv.includes('--artcc')
+const folder=path.join(root,'data',rag?'fleet-luna-20261113-artcc-v2':'fleet-luna-20261113-v1')
+const args=process.argv.slice(2).filter(x=>x!=='--artcc'),paid=args.includes('--execute')
+if(paid&&args.join(' ')!==(rag?'--execute':'--execute --cap-usd=10'))throw Error('Invalid execution flags')
 const audit=args[0]==='--audit',mock=args[0]==='--mock'
 if(!paid&&!audit&&!mock&&args[0]!=='--plan')throw Error('Select --plan, --mock or --audit')
 const hashes=[]
@@ -46,41 +49,6 @@ function load(){
   }
  }
  return {flights,airports,fleet}
-}
-// Project only the subject pair for the menu. Final validation is independent
-// of these rounded hints, using the current full population at both floors.
-function exposure(f,a,g,b,airports){
- let seconds=0
- for(let i=1,j=1;i<a.length&&j<b.length;){
-  const p=a[i-1],q=a[i],r=b[j-1],s=b[j]
-  const end=Math.min(q[0],s[0])
-  if(p[3]!=null&&q[3]!=null&&r[3]!=null&&s[3]!=null){
-   for(let t=Math.max(p[0],r[0]);t<end;){
-    const next=Math.min(end,(Math.floor(t/10)+1)*10)
-    compare(piece(f,p,q,t,next),piece(g,r,s,t,next),t,next,airports,'terminal',e=>seconds+=e.duration)
-    t=next
-   }
-  }
-  if(q[0]<=end)i++
-  if(s[0]<=end)j++
- }
- return Math.ceil(seconds*10)/10
-}
-function packet(e,flights,airports,index,prior){
- const {aircraft,options,limits}=context(e,flights,true)
- const menu=[]
- for(const [i,o] of options.entries()){
-  const trial=candidate(e,o,flights)
-  if(!trial)continue
-  const {f,path}=trial,g=flights[e.ids[1-o.aircraft]]
-  const seconds=exposure(f,path,g,g.sim,airports)
-  const risk=seconds?null:!noHarm(prior[f.id],index.scan(f,path),e)
-  menu.push([i,o.aircraft,o.shiftSeconds?'release':o.slowPct?'pace':'altitude',o.shiftSeconds||o.slowPct||o.offsetFt,
-   seconds,Math.round(path.at(-1)[0]-f.sim.at(-1)[0]),risk])
- }
- // Model sees only anonymous, rounded simulation states. Preserve null gaps.
- for(const a of aircraft)a.states=a.states.map(p=>p?.map((v,i)=>+v.toFixed(i===1||i===2?5:1))??null)
- return {aircraft,limits,menu}
 }
 async function propose(groups,book,key){
  let cursor=0,error,completed=0
@@ -113,28 +81,31 @@ async function propose(groups,book,key){
 }
 async function run(){
  const {flights,airports,fleet}=load()
+ if(rag)useAtlantaAirspace(airports)
  const all=fleet.scans['terminal/0/sim'].events,high=fleet.scans['terminal/10000/sim'].events
  const cases=all.filter(e=>e.ids.some(id=>flights[id].fleet.path)).sort((a,b)=>b.rank-a.rank||a.slant-b.slant)
  assert.deepEqual([flights.length,all.length,high.length,cases.length],[13292,8578,170,6145])
  assert.equal(new Set(cases.map(identity)).size,cases.length)
  const index=reservations(airports),changed=new Map(),decisions=[]
+ index.legacy=!rag
  for(const f of flights)index.commit(f,f.sim)
  const prior=flights.map(()=>[])
  for(const e of all)for(const id of e.ids)prior[id].push(e)
  const tasks=[],eligible=[],groups=[]
  for(const e of cases){
   const item={e,packet:packet(e,flights,airports,index,prior)}
+  if(rag&&item.packet.menu.length&&centerPair(e,flights,airports))item.packet=groundedPacket(item.packet,e,flights,airports)
   tasks.push(item)
   if(tasks.length%1000===0)console.log("Screened",tasks.length)
   if(item.packet.menu.length)eligible.push(item)
  }
- for(let i=0;i<eligible.length;i+=10)groups.push(eligible.slice(i,i+10))
+ for(let i=0;i<eligible.length;i+=rag?5:10)groups.push(eligible.slice(i,i+(rag?5:10)))
  const bodies=groups.map(g=>requestBody(g.map(c=>c.packet)))
  const binding=digest(JSON.stringify([hashes,cases.map(identity),bodies.map(digest)]))
  console.log('Plan',JSON.stringify({cases:cases.length,eligible:eligible.length,groups:groups.length,
   close:eligible.filter(c=>c.e.rank>=1).length,maxHeldUSD:Math.max(...bodies.map(reserve))/1e9}))
  if(!paid&&!audit&&!mock)return
- const book=mock?null:ledger(folder,binding)
+ const book=mock?null:ledger(folder,binding,rag?Infinity:undefined)
  if(paid){
   const envFile=path.join(root,'api-keys.env')
   const key=process.env.OPENAI_API_KEY||(fs.existsSync(envFile)&&parseEnv(fs.readFileSync(envFile,'utf8')).OPENAI_API_KEY)

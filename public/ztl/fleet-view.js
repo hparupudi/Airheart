@@ -1,3 +1,4 @@
+import {benchmarkControls} from './center-view.js'
 import {controlPanel} from './sector-control-view.js'
 import {runSectors,sectorReport} from './sector-view.js'
 import {comparison} from './comparison.js'
@@ -110,24 +111,31 @@ export function fleetControls(world,ui,show){
 
 export function fleetConflicts(world,ui,jump,refresh){
  const prediction=controlPanel(world,refresh,jump)
+ const benchmark=benchmarkControls(world,ui)
  const {flights}=world
  let cache,loading,revision=0,modeledCache={}
  function update(){
   revision++
+  benchmark.reset()
   prediction.clear()
   pending=null
   page=0
   cache=loading=null
   modeledCache={}
-  $('alertSource').options[1].text=title(world.review)+(world.control?' · predictive':'')
+  $('alertSource').options[1].text='Sector replay · '+title(world.review)+(world.control?' · predictive':'')
   $('conflictReport').replaceChildren()
+  $('conflictReport').onclick=null
   list()
  }
  function load(){
-  if(loading)return
+  if(loading){
+   $('alertRows').onclick=null
+   $('alertRows').innerHTML='<tr><td colspan="6">Computing full-day encounters locally…</td></tr>'
+   return
+  }
   const stamp=revision
   const status=s=>{
-   if(stamp!==revision)return
+   if(stamp!==revision||$('alertSource').value==='study')return
    $('alertRows').onclick=null
    $('alertCount').textContent=s
    $('alertRows').innerHTML='<tr><td colspan="6">Computing full-day encounters locally…</td></tr>'
@@ -143,6 +151,7 @@ export function fleetConflicts(world,ui,jump,refresh){
   }).catch(()=>{
    if(stamp!==revision)return
    loading=null
+   if($('alertSource').value==='study')return
    $('alertCount').textContent='Scan unavailable'
    $('alertRows').innerHTML='<tr><td colspan="6"><button>Retry scan</button></td></tr>'
    $('alertRows').querySelector('button').onclick=load
@@ -158,7 +167,7 @@ export function fleetConflicts(world,ui,jump,refresh){
  $('alertType').after(group)
  $('alertQuery').style.width='178px'
  $('alertType').replaceChildren(new Option('All altitudes',''),new Option('Below 10,000 ft at closest point','low'),new Option('Both ≥ 10,000 ft at closest point','high'))
- $('alertSource').options[1].text=title(world.review)+(world.control?' · predictive':'')
+ $('alertSource').options[1].text='Sector replay · '+title(world.review)+(world.control?' · predictive':'')
  $('alertSource').value='sim'
   $('alertRows').closest('table').querySelector('th').textContent='Closest UTC'
  const kindSelect=$('alertKind')
@@ -194,7 +203,7 @@ export function fleetConflicts(world,ui,jump,refresh){
   return true
  }
  function showReport(){
-  if(!cache?.result)return
+  if(!cache?.result||$('alertSource').value==='study')return
   const key=$('alertSource').value
   if(waiting(key))return
   prediction.display(key,modeledCache[key])
@@ -202,6 +211,10 @@ export function fleetConflicts(world,ui,jump,refresh){
  }
  function list(){
   if(ui.page!=='conflicts')return
+  if($('alertSource').value==='study'){
+   page=benchmark.render(page,jump)
+   return
+  }
   if(!cache)return load()
   const key=$('alertSource').value
   if(waiting(key))return
@@ -245,9 +258,12 @@ export function fleetConflicts(world,ui,jump,refresh){
   $('alertPrev').disabled=!page;$('alertNext').disabled=page+1>=pages
   $('alerts').querySelector('.pager').firstChild.textContent='Sector replay'
  }
- for(const id of ['alertSource','alertType','alertQuery','pairGroup','alertKind'])$(id).oninput=()=>{
+ for(const id of ['alertSource','alertType','alertQuery','pairGroup','alertKind','studyScope','studyKind'])$(id).oninput=()=>{
   page=0
   if(id==='alertSource'){
+   benchmark.toggle()
+   $('conflictReport').replaceChildren()
+   $('conflictReport').onclick=null
    pending=null
    prediction.clear()
    showReport()

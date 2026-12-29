@@ -48,7 +48,7 @@
 <div class="split" data-pages="conflicts" hidden>
  <section id="alerts">
   <div class="pageHead"><h1>Conflicts</h1><span id="alertCount"></span></div>
-  <div class="tools"><select id="alertSource" aria-label="Alert source"><option value="real">Recorded ADS-B</option><option value="sim">Simulation</option></select>
+  <div class="tools"><select id="alertSource" aria-label="Alert source"><option value="real">Sector replay · ADS-B</option><option value="sim">Simulation</option></select>
    <select id="alertKind" aria-label="Conflict definition" hidden><option value="conflict">Supported conflicts</option><option value="flagged">Unsupported flags</option><option value="unresolved">All telemetry reviews</option><option value="open">Conflicts and reviews</option><option value="cleared">Cleared by modeled rules</option><option value="all">All geometric encounters</option></select>
    <select id="alertType" aria-label="Alert type"><option value="">Airborne &amp; surface</option><option value="air">Airborne</option><option value="surface">Surface</option></select>
    <label class="searchBox"><i data-icon="search"></i><input type="search" id="alertQuery" autocomplete="off" aria-label="Filter conflict pair" placeholder="Filter by callsign…"></label></div>
@@ -82,8 +82,8 @@
 <div id="sampledResults" role="status"></div>
 <p>Rates use each branch’s sampled aircraft-hours in that phase. Air and surface counts stay separate. The paired benchmark uses continuous airborne intervals. Actual separation, authorization and alert delivery remain unknown.</p></section><div id="matchedPanel" hidden>
 <div class="row benchTools">
-<label>Separation model<select id="ruleSet"><option value="common">Common + operational</option><option value="terminal">Terminal proxy · 3 / 5 NM</option><option value="wide">5 NM below FL600</option><option value="nonrvsm">Non-RVSM sensitivity</option></select></label>
-<label>Airborne scope<select id="benchFloor"><option value="0">All altitudes</option><option value="10000">10,000 ft and above</option></select></label>
+<label>Separation model<select id="ruleSet"><option value="standardized">Standardized · 5 NM</option><option value="context">Context-aware</option><option value="common">Common + operational</option><option value="terminal">Terminal proxy · 3 / 5 NM</option><option value="wide">5 NM below FL600</option><option value="nonrvsm">Non-RVSM sensitivity</option></select></label>
+<label>Airborne scope<select id="benchFloor"><option value="10000.000000000002">Above 10,000 ft</option><option value="0">All altitudes</option><option value="10000">10,000 ft and above</option></select></label>
 <label>Recorded track<select id="benchDensity"><option value="full">All reports</option><option value="legacy">Previous sampling</option></select></label>
 <button id="benchCSV">Export CSV</button>
 </div>

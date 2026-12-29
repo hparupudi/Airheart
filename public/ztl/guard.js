@@ -1,11 +1,12 @@
 // Conservative DOMESTIC planning screen. No clearance credit from inference.
 // Analyze every overlapping airborne leg, including changes between samples.
-import {piece,compare} from './benchmark.js'
+import {conflictDelta} from './conflict-delta.js'
+import {piece,compare,record} from './benchmark.js'
 import {assess,evidenceAt} from './separation.js'
 import {sample,pos} from './sample.js'
 import {distance} from '../engine.js'
 
-export function guardPair(f,path,g,other,start,end,records=[]){
+export function guardPair(f,path,g,other,start,end,records=[],collect,policy){
  const ids=[f.id,g.id]
  const facts=records.filter(r=>r.side==='sim'&&ids.every(id=>r.ids?.includes(id))&&r.start<end&&r.end>start)
  // A trajectory edit invalidates any previous geometry-dependent authorization.
@@ -31,8 +32,12 @@ export function guardPair(f,path,g,other,start,end,records=[]){
    let hit=false
    const approved=f.rvsm==='approved'&&g.rvsm==='approved'
    const wakeClear=[f,g].every(x=>x.wake?.applicable===false)
-   const profile=wakeClear?(approved?'common':'strict'):(approved?'guardRVSM':'guard')
-   compare(piece(f,a,b,l,r),piece(g,c,d,l,r),l,r,{},profile,()=>{hit=true})
+   const profile=policy?.guard??(wakeClear?(approved?'common':'strict'):(approved?'guardRVSM':'guard'))
+   compare(piece(f,a,b,l,r),piece(g,c,d,l,r),l,r,{},profile,event=>{
+    if(collect){
+     if(event.duration>1e-8)collect(event)
+    }else hit=true
+   })
    if(hit)return 'Airborne proximity'
   }
   if(b[0]<=d[0])i++
@@ -43,7 +48,32 @@ export function guardPlan(world,f,path,start,end,ids=[],proposed=new Map()){
  for(const g of world.flights){
   const other=proposed.get(g.id)||g.sim
   if(f===g||g.hex&&g.hex===f.hex||other[0][0]>=end||other.at(-1)[0]<=start)continue
-  const reason=guardPair(f,path,g,other,start,end,world.separationEvidence)
+  const reason=guardPair(f,path,g,other,start,end,world.separationEvidence,null,world.separationPolicy)
   if(reason)return reason!=='Airborne proximity'||!ids.length?reason:ids.includes(g.id)?'Pair still conflicts':'Secondary conflict'
+ }
+}
+
+// Fleet edits are compared with the CURRENT reservation, including every
+// previously accepted edit. Keep guardPlan's absolute screen for first plans.
+function episodes(f,path,g,start,end,records,policy){
+ const hits=[],latest=new Map()
+ const reason=guardPair(f,path,g,g.sim,start,end,records,event=>{
+  event.parts=[{...event}]
+  record(hits,latest,event,true)
+ },policy)
+ return {hits,reason}
+}
+export function guardRevision(world,f,path,target){
+ const start=Math.min(path[0][0],f.sim[0][0])
+ const end=Math.max(path.at(-1)[0],f.sim.at(-1)[0])
+ for(const g of world.flights){
+  if(f===g||g.hex&&g.hex===f.hex||g.sim[0][0]>=end||g.sim.at(-1)[0]<=start)continue
+  const next=episodes(f,path,g,start,end,world.separationEvidence,world.separationPolicy)
+  if(next.reason)return next.reason
+  if(!next.hits.length)continue
+  const previous=episodes(f,f.sim,g,start,end,world.separationEvidence,world.separationPolicy)
+  if(previous.reason)return previous.reason
+  const reason=conflictDelta(previous.hits,next.hits,target)
+  if(reason)return reason
  }
 }

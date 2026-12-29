@@ -1,4 +1,9 @@
-import {guardPlan} from './guard.js'
+import {artccWindows,inWindows} from './artcc.js'
+import {centerPolicy,defaultMode} from './center-policy.js'
+import {usesAtlanta} from './geography.js'
+import {steps,retimings,localProfile} from './fleet-profiles.js'
+import {conflictDelta} from './conflict-delta.js'
+import {guardPlan,guardRevision} from './guard.js'
 import {legacyOnly} from './scope.js'
 // Off by default. A review operates on a private copy of the deterministic
 // simulation. No display leg, archive samples, forecasts or controller logs.
@@ -7,13 +12,12 @@ import {evaluate} from './benchmark.js'
 
 // The runway schedule, crossings and taxi paths are a single reservation.
 const adjustable=f=>!!f.fleet.path&&!f.terminal
-const pair=e=>e.ids.join('-')
-export const identity=e=>'fleet-ztl-20261113-v1-'+pair(e)+'-'+Math.round(e.t*1000)
+export const identity=e=>'fleet-ztl-20261113-v1-'+e.ids.join('-')+'-'+Math.round(e.t*1000)
 const order=(a,b)=>b.rank-a.rank||a.slant-b.slant
 const key=floor=>'terminal/'+floor+'/sim'
 export const limit=10
-// Stable persisted storage identifier; preserve across the Airheart rebrand.
-const storeKey=provider=>'flight-lab/ztl/atlanta-review/v1/'+provider
+// A saved selection must never be applied under a different separation model.
+const storeKey=(provider,mode=defaultMode)=>'flight-lab/ztl/atlanta-review/v2/'+mode+'/'+provider
 export function queue(events,flights,n){
  if(!Number.isInteger(n)||n<1||n>limit)throw Error('Invalid case limit')
  return events.filter(e=>e.ids.some(id=>adjustable(flights[id]))).sort(order).slice(0,n)
@@ -35,6 +39,19 @@ function options(e,flights,expanded){
   if(expanded)for(const slowPct of [3,6,9,1,2])out.push({aircraft,slowPct})
   if(f.route.every(r=>r[4]==='DCT')&&e.t-f.sim[0][0]>180&&f.sim.at(-1)[0]-e.t>180&&sample(f.sim,e.t)?.[3]>=12000){
    for(const offset of [-1000,-2000])out.push({aircraft,offsetFt:offset})
+  }
+ }
+ // Keep historical indices stable. A bulk menu can use sparse option
+ // IDs after ranking. Interactive menus are limited to 32 compact entries.
+ if(expanded!=='legacy'){
+  const participants=e.ids.map(id=>flights[id])
+  for(const edit of [...steps.map(stepFt=>({stepFt})),...retimings.map(retimeSec=>({retimeSec}))]){
+   for(const [aircraft,f] of participants.entries()){
+    if(!expanded&&out.length>=32)return out
+    if(!adjustable(f)||!(sample(f.sim,e.t)?.[3]>=10000))continue
+    const option={aircraft,...edit}
+    if(expanded||candidate(e,option,flights))out.push(option)
+   }
   }
  }
  return out
@@ -81,7 +98,10 @@ export function candidate(e,option,flights){
  const f=flights[e.ids[option.aircraft]]
  if(!f||!adjustable(f))return
  let path
- if(option.slowPct){
+ if(option.stepFt!=null||option.retimeSec!=null){
+  path=localProfile(f.sim,e,option)
+  if(!path)return
+ }else if(option.slowPct){
   path=pace(f.sim,option.slowPct)
   if(!path||path.at(-1)[0]-f.sim.at(-1)[0]>300||path.at(-1)[0]-f.sim.at(-1)[0]<1)return
  }else if(option.shiftSeconds){
@@ -118,43 +138,45 @@ export function candidate(e,option,flights){
 
 // Only pairs containing the changed member can differ. Keep the exact
 // benchmark's 10-second bin boundaries and 90-second episode merging.
-async function neighbors(f,path,flights,airports,floor){
+async function neighbors(f,path,flights,airports,floor,scenario){
  const start=Math.floor(path[0][0]/10)*10,end=Math.ceil(path.at(-1)[0]/10)*10
  const entries=flights.filter(g=>g===f||g.sim[0][0]<end&&g.sim.at(-1)[0]>start)
   .map(g=>({...g,sim:g===f?path:g.sim,start,end}))
- return (await evaluate(entries,'sim',airports,{floor:floor||-Infinity,focus:f.id})).events
+ return (await evaluate(entries,'sim',airports,{floor:floor||-Infinity,focus:f.id,scenario})).events
 }
 export function noHarm(before,after,target){
- const remaining=new Set(before),byPair=Object.groupBy(before,pair)
- for(const hit of after){
-  const prior=byPair[pair(hit)]?.find(p=>remaining.has(p)&&p.start<=hit.end&&hit.start<=p.end)
-  if(!prior||prior===target||hit.rank>prior.rank||hit.duration>prior.duration+.0001||
-    hit.slant+.001<prior.slant||hit.minH+.000001<prior.minH||hit.minV+.001<prior.minV||
-    hit.start<prior.start-.001||hit.end>prior.end+.001)return false
-  remaining.delete(prior)
- }
- return !target||remaining.has(target)
+ return !conflictDelta(before,after,target)
 }
 
-export async function verify(e,reply,flights,airports,events,bulk,separationEvidence){
+export async function verify(e,reply,flights,airports,events,bulk,separationEvidence,separationPolicy=bulk?.policy){
  const reject=reason=>({status:'rejected',reason})
  if(!events[0].includes(e)||reply?.caseId!==identity(e))return reject('Stale case')
  if(Object.keys(reply).length!==2||!Number.isInteger(reply.choice))return reject('Invalid proposal')
  if(reply.choice===-1)return {status:'skipped',reason:'Abstained'}
- const option=options(e,flights,!!bulk)[reply.choice]
+ const option=options(e,flights,bulk?.legacy?'legacy':!!bulk)[reply.choice]
  if(!option)return reject('Option outside menu')
  const plan=candidate(e,option,flights)
  if(!plan)return reject('Endpoint, timing or profile constraint')
  const {f,path}=plan,updated={}
  for(const floor of [0,10000]){
   const prior=events[floor].filter(p=>p.ids.includes(f.id))
-  const next=bulk&&!floor?bulk.scan(f,path):await neighbors(f,path,flights,airports,floor)
-  if(!noHarm(prior,next,floor?null:e))return reject('Target remains or another encounter worsens')
+  const next=bulk&&(!floor||separationPolicy||bulk.indexed)?bulk.scan(f,path,floor||-Infinity):await neighbors(f,path,flights,airports,floor,separationPolicy)
+  const reason=conflictDelta(prior,next,floor?null:e)
+  if(reason)return reject(bulk?.legacy?'Target remains or another encounter worsens':reason)
   updated[floor]=events[floor].filter(p=>!p.ids.includes(f.id)).concat(next).sort(order)
  }
- const unsafe=guardPlan({flights,separationEvidence},f,path,path[0][0],path.at(-1)[0],e.ids)
+ const world={flights,separationEvidence,separationPolicy}
+ // Quickly reject a failed buffer check, then independently verify
+ // survivors against all overlapping tracks without the spatial index.
+ if(bulk?.indexed&&!separationEvidence?.length){
+  const guard=separationPolicy?.guard??'guard'
+  const reason=conflictDelta(bulk.scan(f,f.sim,-Infinity,guard,true),bulk.scan(f,path,-Infinity,guard,true),e)
+  if(reason)return reject(reason)
+ }
+ const unsafe=bulk?.legacy?guardPlan(world,f,path,path[0][0],path.at(-1)[0],e.ids):guardRevision(world,f,path,e)
  if(unsafe)return reject(unsafe)
- return {status:'accepted',reason:option.slowPct?'Pace −'+option.slowPct+'%':option.shiftSeconds?'Release shift '+option.shiftSeconds+' s':'Temporary altitude '+option.offsetFt+' ft',f,path,updated}
+ return {status:'accepted',reason:option.stepFt?'Local altitude '+option.stepFt+' ft':
+  option.retimeSec?'Local time shift '+option.retimeSec+' s':option.slowPct?'Pace −'+option.slowPct+'%':option.shiftSeconds?'Release shift '+option.shiftSeconds+' s':'Temporary altitude '+option.offsetFt+' ft',f,path,updated}
 }
 export const mockProvider=async packet=>({caseId:packet.caseId,choice:0})
 // Bind a saved menu index to the precise simulated states and options it
@@ -167,10 +189,10 @@ async function signature(packet){
 export function saveReview(storage,run){
  const {provider,decisions}=run
  if(!['mock','luna'].includes(provider)||decisions.length>limit)throw Error('Invalid batch')
- storage.setItem(storeKey(provider),JSON.stringify({provider,decisions:decisions.map(({caseId,choice,status,stamp})=>({caseId,choice,status,stamp}))}))
+ storage.setItem(storeKey(provider,run.mode),JSON.stringify({provider,decisions:decisions.map(({caseId,choice,status,stamp})=>({caseId,choice,status,stamp}))}))
 }
-export function readReview(storage,provider){
- const raw=storage.getItem(storeKey(provider))
+export function readReview(storage,provider,mode=defaultMode){
+ const raw=storage.getItem(storeKey(provider,mode))
  if(!raw)return
  const run=JSON.parse(raw)
  if(run.provider!==provider||!Array.isArray(run.decisions)||!run.decisions.length||run.decisions.length>limit)throw Error('Invalid saved batch')
@@ -178,24 +200,36 @@ export function readReview(storage,provider){
 }
 export async function review(world,{n,provider,propose,saved,progress=()=>{}}){
  legacyOnly(world)
- const {fleet,airports}=world
+ const {airports}=world
  // Always start with the packed deterministic paths, even after a prior run.
- const flights=world.flights.map(f=>({id:f.id,hex:f.hex,origin:f.origin,dest:f.dest,route:f.route,
+ const flights=world.flights.map(f=>({id:f.id,hex:f.hex,origin:f.origin,dest:f.dest,route:f.terminal?.route||f.fleet.route||f.route,
   coverage:f.coverage,fleet:f.fleet,terminal:f.terminal,sim:f.terminal?.path||f.fleet.path||f.sim}))
- let events={0:fleet.scans[key(0)].events,10000:fleet.scans[key(10000)].events}
+ const scans={},scenario=world.separationPolicy??centerPolicy(world)
+ const scanKey=floor=>scenario.mode+'/'+floor+'/sim'
+ const entries=flights.map(f=>({...f,start:0,end:86400}))
+ for(const floor of [0,10000]){
+  scans[scanKey(floor)]=await evaluate(entries,'sim',airports,{floor:floor||-Infinity,scenario,progress:async pct=>{
+   progress('Scanning '+(floor?'≥ 10,000 ft':'all altitudes')+' · '+Math.round(100*pct)+'%')
+   await new Promise(resolve=>setTimeout(resolve,0))
+  }})
+ }
+ let events={0:scans[scanKey(0)].events,10000:scans[scanKey(10000)].events}
+ const originalCount=events[0].length
  const cases=queue(events[0],flights,n),decisions=[],changed=new Map()
  if(saved&&saved.length!==cases.length)throw Error('Stale batch')
  for(const [i,e] of cases.entries()){
   const packet=context(e,flights),caseId=packet.caseId
-  const stamp=await signature(packet)
+  const stamp=await signature([scenario.mode,packet])
   if(saved&&(saved[i]?.caseId!==caseId||saved[i].stamp!==stamp))throw Error('Stale batch')
   progress('Checking '+(i+1)+' / '+cases.length)
   let result,choice=null
   if(!events[0].includes(e)||e.ids.some(id=>changed.has(id)))result={status:'skipped',reason:'Superseded'}
   else if(!packet.options.length)result={status:'skipped',reason:'No eligible maneuver'}
   else{
+   if(!saved&&provider==='luna'&&usesAtlanta(airports)&&e.ids.every(id=>
+    inWindows(artccWindows(flights[id],flights[id].sim,airports),e.t)))packet.artcc=true
    const reply=saved?{caseId,choice:saved[i].choice}:await propose(packet)
-   result=await verify(e,reply,flights,airports,events,null,world.separationEvidence)
+   result=await verify(e,reply,flights,airports,events,null,world.separationEvidence,scenario)
    if(reply?.caseId===caseId&&Number.isInteger(reply.choice)&&Object.keys(reply).length===2)choice=reply.choice
   }
   const {status,reason}=result
@@ -206,27 +240,27 @@ export async function review(world,{n,provider,propose,saved,progress=()=>{}}){
    f.sim=path;changed.set(f.id,path);events=result.updated
   }
  }
- const scans={...fleet.scans}
  if(changed.size){
   const entries=flights.map(f=>({...f,start:0,end:86400}))
   for(const floor of [0,10000]){
-   const result=await evaluate(entries,'sim',airports,{floor:floor||-Infinity,progress:async pct=>{
+   const result=await evaluate(entries,'sim',airports,{floor:floor||-Infinity,scenario,progress:async pct=>{
     progress('Rescanning '+(floor?'≥ 10,000 ft':'all altitudes')+' · '+Math.round(100*pct)+'%')
     await new Promise(resolve=>setTimeout(resolve,0))
    }})
    if(!noHarm(events[floor],result.events)||events[floor].length!==result.events.length)throw Error('Fleet audit mismatch')
-   scans[key(floor)]=result
+   scans[scanKey(floor)]=result
   }
  }
  const count=status=>decisions.filter(d=>d.status===status).length
  const accepted=count('accepted'),rejected=count('rejected'),skipped=count('skipped')
- return {provider,decisions,changed,scans,accepted,rejected,skipped,reviewed:accepted+rejected,
-  net:scans[key(0)].events.length-fleet.scans[key(0)].events.length}
+ return {provider,mode:scenario.mode,decisions,changed,scans,accepted,rejected,skipped,reviewed:accepted+rejected,
+  net:scans[scanKey(0)].events.length-originalCount}
 }
 export function installReview(world,run){
  legacyOnly(world)
  for(const f of world.flights){
   if(!adjustable(f))continue
+  f.route=run?.study?.solver.get(f.id)?.route||f.fleet.route||[]
   f.sim=run?.changed.get(f.id)||f.fleet.path
   f.times[2]=f.sim[0][0];f.times[3]=f.sim.at(-1)[0]
   if(f.simStats)f.simStats[1]=Math.round(f.times[3]-f.times[2])

@@ -1,3 +1,4 @@
+import {centerModes,centerPolicy} from './center-policy.js'
 import {comparison} from './comparison.js'
 import {results,badge} from './separation-view.js'
 import {measure} from './comparison.js'
@@ -70,7 +71,8 @@ export function openBenchmark({world,bank,cadence,jump}){
   [air,ground,oldAir,oldGround].map((v,i)=>'<tr><td>'+['Air','Ground','Previous air','Previous ground'][i]+'</td><td>'+v.median+'</td><td>'+v.p95+'</td><td>'+v.max+'</td></tr>').join('')+'</table>'+
   '<p>'+fmt(cadence.points)+' timed positions. Another '+fmt(cadence.duplicates)+' alternate coordinates at shared timestamps and '+cadence.missing+' reports without altitude appear as amber markers only. Radar, crew reports, actual clearances, visual separation, wake categories and RVSM status are unavailable.</p>'+
   '<p>We solve for simultaneous separation on overlapping linear track legs in a local tangent plane. Common observability separates recurrences immediately. Legacy models merge gaps up to 90 seconds. Closest 3D approach uses horizontal range and barometric altitude at the same instant. Horizontal and vertical minima can occur at different times. A long gap can create or hide an apparent crossing.</p>'+
-  '<p>The geometry screen assumes 5 NM below FL600 and 10 NM above or at FL600. The legacy terminal proxy assumes eligible 3 NM surveillance when both tracks are at or below 16,000 ft within 40 NM of their linked airports under one approach facility. We infer that assignment at each short interval midpoint. The wider model removes that assumption. Vertical limits are 1,000 ft through FL410, then 2,000 ft. Non-RVSM sensitivity applies 2,000 ft when both are at or above FL290.</p>'+
+  '<p>Standardized applies 5 NM and 1,000 ft through FL410, then 2,000 ft, subject to verified exceptions. Context-aware applies 2,000 ft when both aircraft are at or above FL290 without verified eligibility. These are simulation profiles.</p>'+
+  '<p>The common geometry screen assumes 5 NM below FL600 and 10 NM above or at FL600. The legacy terminal proxy assumes eligible 3 NM surveillance when both tracks are at or below 16,000 ft within 40 NM of their linked airports under one approach facility. We infer that assignment at each short interval midpoint. The wider model removes that assumption. Vertical limits are 1,000 ft through FL410, then 2,000 ft. Non-RVSM sensitivity applies 2,000 ft when both are at or above FL290.</p>'+
   '<p>Proximity requires both limits to be crossed. Close episodes include a simultaneous gap below 1 NM and 500 ft. The highest tier flags a 3D distance under 500 ft for possible near-midair review. These research tiers cannot establish an FAA violation or confirm a near midair collision.</p>'+
   '<div class="row"><a target="_blank" rel="noopener" href="https://www.faa.gov/air_traffic/publications/atpubs/atc_html/chap5_section_5.html">Radar minima ↗</a><a target="_blank" rel="noopener" href="https://www.faa.gov/air_traffic/publications/atpubs/atc_html/chap4_section_5.html">Vertical minima ↗</a><a target="_blank" rel="noopener" href="https://www.faa.gov/air_traffic/publications/atpubs/aim_html/chap7_section_7.html">FAA near-midair definition ↗</a></div>'
  if(world.fleet){
@@ -100,7 +102,9 @@ export function openBenchmark({world,bank,cadence,jump}){
      await new Promise(resolve=>setTimeout(resolve,0))
     }
     await progress(0)
-    const r=await evaluate(entries,side,airports,{scenario,floor:world.fleet&&!floor?-Infinity:floor,progress,stop})
+    const policy=Object.hasOwn(centerModes,scenario)?
+     centerPolicy(world,side==='sim'?world.centerEvidence:undefined,scenario):scenario
+    const r=await evaluate(entries,side,airports,{scenario:policy,floor:world.fleet&&!floor?-Infinity:floor,progress,stop})
     if(stop())return
     cache.set(id,r)
    }
@@ -138,5 +142,5 @@ export function openBenchmark({world,bank,cadence,jump}){
   link.download=(world.fleet?'ZTL-fleet-'+(world.review?.provider||'combined')+'-':'ZTL-')+'2026-11-13-'+data.scenario+'-'+data.floor+'-'+data.key+'.csv';link.click()
   setTimeout(()=>URL.revokeObjectURL(link.href),5000)
  }
- return {enter(){if(!$('matchedPanel').hidden&&$('inspect').hidden)run()},invalidate(){sampled=null;version++;if(!$('sampledPanel').hidden)dashboard();cache=new Map(Object.entries(world.review?.scans||world.fleet?.scans||{}));if(!$('bench').parentElement.hidden&&!$('matchedPanel').hidden)run()}}
+ return {enter(){if(!$('matchedPanel').hidden&&$('inspect').hidden)run()},invalidate(){sampled=null;version++;if(!$('sampledPanel').hidden)dashboard();cache=new Map(Object.entries(world.control?{}:world.review?.scans||world.fleet?.scans||{}));data=null;$('inspect').hidden=true;$('benchCSV').disabled=true;if(!$('bench').parentElement.hidden&&!$('matchedPanel').hidden)run()}}
 }

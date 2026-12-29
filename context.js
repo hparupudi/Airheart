@@ -5,6 +5,7 @@ import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {gfs,distance,course} from './public/engine.js'
 import {pos,sample} from './public/ztl/sample.js'
+import {centerContext} from './artcc-retrieval.js'
 import {retrieve} from './retrieval.js'
 const {frames,metar,types}=JSON.parse(gunzipSync(readFileSync(new URL('./manuals/environment.json.gz',import.meta.url))))
 const round=Math.round
@@ -56,7 +57,11 @@ export function expand(c,e,w){
  }
  c.details={pair:details,operations,weather,separation,screenedTraffic:closest.length,
   closestTraffic:closest,failedTrials:e.trials}
- c.passages=retrieve(e.kind,c)
+ if(e.kind==='ARTCC'){
+  const {facts,passages}=centerContext(c)
+  c.artcc=facts
+  c.passages=passages
+ }else c.passages=retrieve(e.kind,c)
  c.decisionGuide=guide(e,w,brief)
  return c
 }

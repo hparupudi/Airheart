@@ -1,12 +1,8 @@
 import {speaker} from './flight-history.js'
 import {terminalInfo} from './terminal-view.js'
 import {$,clean,icon,put,fmt} from '../workspace.js'
-import {categories} from './coverage.js'
 import {clock} from './sample.js'
-import {persist} from './flight-rules.js'
-import {lookup} from './airspace.js'
-import {flightWeather} from './weather.js'
-import {describeWindows,enrouteRow} from './artcc.js'
+import {enrouteRow} from './artcc.js'
 
 const sources=['real','sim']
 function extent(f){
@@ -28,6 +24,22 @@ function profile(f){
  <path d="M0 2H300M0 41H300M0 80H300"/>${lines.join('')}<path id="cursor" d="M0 0V83"/></svg>
  <div class="row"><time>${clock(min)}</time><span class="space"></span><time>${clock(max)}</time></div></div>`
 }
+function fact(label,value,note=''){
+ return '<div class="fact"><span>'+clean(label)+'</span><b>'+clean(value)+'</b>'+(note?'<small>'+clean(note)+'</small>':'')+'</div>'
+}
+function windowFacts(label,windows){
+ if(!windows?.length)return fact(label,'No ARTCC interval')
+ return windows.map((w,i)=>fact(label+(windows.length>1?' '+(i+1):''),clock(w.enter)+'–'+clock(w.exit)+' UTC',fmt(Math.round(w.enterAlt))+'–'+fmt(Math.round(w.exitAlt))+' ft')).join('')
+}
+function planLabel(f){
+ const fleet=f.fleet
+ if(f.parts.some(p=>p.terminal))return 'Terminal plan'
+ if(fleet&&f.parts.some(p=>p.fleet.reason)&&f.parts.some(p=>p.fleet.path))return 'Plan and background'
+ if(fleet?.reason)return 'Recorded background'
+ if(fleet?.changed)return 'Revised for traffic'
+ if(fleet)return 'Initial route'
+ return ''
+}
 export function inspector({showOperation,now,read,estimate,estimates,showMap,report,filter,clear,points,toggle,history,openLog,flights}){
  let current,events=[],recentIndex=-1
  const box=$('detail')
@@ -41,27 +53,26 @@ export function inspector({showOperation,now,read,estimate,estimates,showMap,rep
   const ids=f.parts.map(p=>p.id)
   const bundle=history(),{byFlight}=bundle
   events=[...new Set(ids.flatMap(id=>byFlight.get(id)||[]))].filter(row=>enrouteRow(row,flights,'sim')).sort((a,b)=>a[0]-b[0])
-  const describe=k=>{
-   const {ends,notes}=f.side[k]
-   return clean([ends.join(' → '),...notes].join(' · '))
-  }
   const route=f.route.map(r=>clean((r[4]?r[4]+' / ':'')+r[1])).join(' › ')
-  const fleet=f.fleet,sourceName='Plan'
-  const note=f.parts.some(p=>p.terminal)?'Terminal plan · Modeled operations':fleet&&f.parts.some(p=>p.fleet.reason)&&f.parts.some(p=>p.fleet.path)?'Independent plan + recorded background':fleet?.reason?'Recorded background · '+fleet.reason:fleet?'Independent plan · '+(fleet.changed?'Revised for traffic':'Initial route'):''
+  const fleet=f.fleet
+  const plan=planLabel(f)
   const airport=([id,why])=>'<b title="'+clean(why)+'">'+clean(id||'—')+'</b>'
   box.innerHTML=`<div class="identity">
    <div class="row"><h2>${icon('plane')}${clean(f.call)}</h2><span class="type">${clean(f.type)}</span><span class="space"></span>
    <button id="deselect" aria-label="Clear selection">${icon('x')}</button></div>
    <div class="row endpoints">${airport(f.origin)}${icon('arrow-right')}${airport(f.dest)}<span class="space"></span><span>${clean(f.hex.toUpperCase())}</span></div>
-   <small class="segmentInfo">${clean(f.coverage.label)} · ${clean(categories[f.coverage.category])}</small>
-   ${fleet?'<small class="segmentInfo">'+clean(note)+'</small>':''}
+   <div class="factGrid">
+    ${plan?fact('Plan',plan):''}
+    ${fact(ids.length>1?'Segments':'Segment',ids.join(', '))}
+    ${fact('Start',f.utc+' UTC')}
+    ${f.reviewed?fact('Review','Verified change',f.reviewed.reason):''}
+   </div>
+   <div class="factStack">
+    ${windowFacts('ADS-B ARTCC',f.side.real.windows)}
+    ${windowFacts('Plan ARTCC',f.side.sim.windows)}
+   </div>
    ${terminalInfo(f)}
-   ${f.reviewed?'<small class="segmentInfo">Verified change · '+clean(f.reviewed.reason)+'</small>':''}
-   <small class="segmentInfo">${f.utc} UTC · Segment${ids.length>1?'s':''} ${ids.join(', ')}</small>
-   <small class="segmentInfo">ZTL ARTCC · ADS-B ${clean(describeWindows(f.side.real.windows))} · Plan ${clean(describeWindows(f.side.sim.windows))}</small>
-   <small class="segmentInfo" id="ruleContext"></small>
-   <div class="endpointsInfo"><div><b class="real">ADS-B</b> ${describe('real')}</div><div><b class="sim">${sourceName}</b> ${describe('sim')}</div>
-   <span id="estimatedNow"></span></div>
+   <span id="estimatedNow"></span>
    <p id="encounter"  hidden></p>
    <button id="locateFlight">${icon('locate-fixed')}Show on map</button>
   </div>
@@ -94,17 +105,7 @@ export function inspector({showOperation,now,read,estimate,estimates,showMap,rep
    values.slice(0,f.fleet?3:4).forEach((v,i)=>put($(key+i),v))
   }
   const labels=sources.filter(k=>estimate(f,k)).map(k=>k==='real'?'ADS-B':'Plan')
-  put($('estimatedNow'),labels.length?'Estimated position · '+labels.join(' / '):estimates()?'':'Estimates hidden')
-  const part=f.parts.find(p=>p.real[0][0]<=t&&t<=p.real.at(-1)[0])||f.parts[0]
-  const rule=part.ruleContext||(part.ruleContext=persist(part,part.real,{weather:flightWeather(part,part.real?.[0]?.[0])}))
-  const pos=read(f,'real')||read(f,'sim')
-  const space=pos?lookup(pos):null
-  const transitions=rule.transitions?.length?rule.transitions.map(e=>(e.accepted?'':'rejected ')+(e.reason||e.type)).join('; '):'No modeled IFR pickup or cancellation'
-  put($('ruleContext'),(rule.rule+' · '+rule.provenance+(rule.confidence!=null?' · score '+rule.confidence.toFixed(2)+' uncalibrated':'')+
-   (space?' · Class '+space.class+(space.coverage==='modeled'?' modeled':''):'')+
-   ' · retrieved FAA rule cards from type, callsign, altitude and route; not a verified clearance'+
-   (rule.retrieved?.length?' · '+rule.retrieved.map(card=>card.id).join(', '):'')+
-   (rule.features?.weather?' · airport METAR recorded; en-route VMC unknown':' · weather missing')+' · '+transitions))
+  put($('estimatedNow'),labels.length?'Estimated position · '+labels.join(' / '):'')
   const cursor=$('cursor')
   if(cursor){
    const [min,max]=extent(f)

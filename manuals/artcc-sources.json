@@ -1,0 +1,32 @@
+{
+  "EE": {
+    "order": "JO 7210.3EE Change 3",
+    "url": "https://www.faa.gov/documentLibrary/media/Order/7210.3EE_Bsc_w_Chg_1_2_and_3_dtd_7-9-26.pdf",
+    "sha256": "723bf543b4123c9132031b7c0ea6127b0a7ff18e6685093c05d7ad589854efa7"
+  },
+  "FF": {
+    "order": "JO 7210.3FF Corrected",
+    "url": "https://www.faa.gov/documentLibrary/media/Order/7210.3FF_Bsc_dtd_12-24-26_Corrected.pdf",
+    "sha256": "628656a7bc2b64e9f83e1d3271ae05e2e7feb92303ef43b34d3be2f4772e303a"
+  },
+  "802": {
+    "order": "N JO 7110.802",
+    "url": "https://www.faa.gov/documentLibrary/media/Notice/N_JO_7110.802_Traffic_Advisories.pdf",
+    "sha256": "7f20818f8ef050f65640899f8fa00e56045ee57145d08cdc6a7003d99c1d51d3"
+  },
+  "803": {
+    "order": "N JO 7110.803",
+    "url": "https://www.faa.gov/documentLibrary/media/Notice/2026-04-28_Notice_7110.803_Multiple_Paragraphs_Separation_v2.pdf",
+    "sha256": "fbdd1c129611e361b779d235d01e605c473f04d006fcc6ace5417f87a9722e10"
+  },
+  "BB": {
+    "order": "JO 7110.65BB Change 3",
+    "url": "https://www.faa.gov/documentLibrary/media/Order/7110.65BB_Bsc_w_Chg_1_2_and_3_dtd_7-9-26_Final.pdf",
+    "sha256": "f91f7aea144ad9c8ac12a5c9106d113e1403c79e9ec4f4b5815cd7c05b48114e"
+  },
+  "CC": {
+    "order": "JO 7110.65CC Corrected",
+    "url": "https://www.faa.gov/documentLibrary/media/Order/7110.65CC_Basic_dtd_12-24-26_Corrected.pdf",
+    "sha256": "5abe094a4878fdc0e05837a554f92ed0ae09e5022196bd655da9644696f2b3ba"
+  }
+}

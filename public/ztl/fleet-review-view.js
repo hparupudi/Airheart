@@ -1,4 +1,6 @@
+import {studyRun} from './center-replay.js'
 import {$,clean,fmt} from '../workspace.js'
+import {centerPolicy,centerModes,defaultMode} from './center-policy.js'
 import {clock} from './sample.js'
 import {combinedReview,review,readReview,saveReview,installReview,limit,mockProvider} from './fleet-review.js'
 
@@ -8,33 +10,47 @@ async function request(packet){
  if(!response.ok)throw Error('Model unavailable. Check the local server and key.')
  return response.json()
 }
-export const title=run=>run?run.provider==='mock'?'Mock review':'Plan + Luna':'Combined plan'
+export const title=run=>run?.study?centerModes[run.mode]+' · Solver + Luna':run?run.provider==='mock'?'Mock review':'Plan + Luna':'Combined plan'
 export function totals(run){
- if(run?.groups)return 'Saved Luna run · '+run.accepted+' applied here · '+run.archived+' archived · '+fmt(run.rejected)+' previously rejected · '+fmt(run.skipped)+' skipped · '+run.net+' net episodes'
- return run?title(run)+' · '+fmt(run.reviewed)+' reviewed · '+run.accepted+' accepted · '+fmt(run.rejected)+' rejected · '+fmt(run.skipped)+' skipped · '+(run.net>0?'+':'')+run.net+' net episodes':'Deterministic plan · Review off'
+ if(run?.study)return title(run)+' · '+fmt(run.decisions.length)+' decisions · '+fmt(run.accepted)+' accepted · '+fmt(run.rejected)+' rejected · '+fmt(run.skipped)+' skipped'
+ if(run?.groups)return 'Archived Luna run · '+run.accepted+' applied here · '+run.archived+' archived · '+fmt(run.rejected)+' previously rejected · '+fmt(run.skipped)+' skipped · '+run.net+' net episodes'
+ return run?title(run)+' · '+centerModes[run.mode]+' · '+fmt(run.reviewed)+' reviewed · '+run.accepted+' accepted · '+fmt(run.rejected)+' rejected · '+fmt(run.skipped)+' skipped · '+(run.net>0?'+':'')+run.net+' net episodes':'Deterministic plan · Review off'
 }
 export function reviewPanel(world,refresh,pause,openDecisions,read,resetControl=()=>{}){
  $('monitor').insertAdjacentHTML('afterend',`<section id="fleetReview">
   <h2>Luna review</h2>
-  <div class="row"><button id="loadFleetRun">Load saved Luna run</button><small>Local results · No API cost</small></div>
-  <p>Start a separate small batch from the deterministic plan. Only the closest eligible pairs enter the batch. Airport schedules and recorded background stay locked. The mock runs locally and gives no evidence of model performance.</p>
+  <div class="row"><label>En-route separation <select id="reviewMode"><option value="standardized">Standardized</option><option value="context">Context-aware</option></select></label></div>
+  <p id="modeNote"></p>
+  <div class="row"><button id="loadStudy">Load full-day benchmark</button></div>
+  <div class="row"><button id="loadFleetRun">Load archived Luna run</button><small>Original rules · No API cost</small></div>
+  <p>Start a separate small batch from the original airport schedule. Only the closest eligible pairs enter the batch. Airport schedules and recorded background stay locked. The mock runs locally and gives no evidence of model performance.</p>
   <div class="row"><label>Provider <select id="reviewProvider"><option value="mock">Mock · offline</option><option value="luna">Luna · paid</option></select></label>
   <label>Cases <input type="number" min="1" max="${limit}" value="4" id="reviewSize"></label></div>
   <div class="row"><button id="reviewStart">Run mock</button><button id="reviewLoad">Recheck saved batch</button>
-  <button id="reviewReset" disabled>Restore deterministic</button></div>
-  <small>Latest batch saved per provider in this browser. Reload checks the saved local run without a model call.</small>
+  <button id="reviewReset" disabled>Restore airport schedule</button></div>
+  <small>Batches are saved separately by provider and separation mode. Reload checks the saved local run without a model call.</small>
   <p id="reviewProgress" role="status"></p><div id="reviewResults"></div></section>`)
  const staticDemo=document.documentElement.hasAttribute('data-static')
  if(staticDemo)$('reviewProvider').querySelector('[value=luna]').remove()
  const start=$('reviewStart'),load=$('reviewLoad'),reset=$('reviewReset'),source=$('reviewProvider'),size=$('reviewSize')
+ const mode=$('reviewMode')
+ mode.value=world.separationPolicy?.mode??defaultMode
+ function selectMode(){
+  world.separationPolicy=centerPolicy(world,world.centerEvidence,mode.value)
+  $('modeNote').textContent=(mode.value==='standardized'?
+   'Simulation assumes 5 NM and 1,000 ft through FL410, then 2,000 ft. Verified exceptions override these defaults.':
+   'Unknown RVSM eligibility uses 2,000 ft when both aircraft are at or above FL290. Unknown wake applicability keeps a 10 NM planning buffer.')+
+   ' Switching modes loads the matching full-day solver and Luna tracks. No model call is needed.'
+ }
+ selectMode()
  const progress=message=>$('reviewProgress').textContent=message
  function controls(busy=false){
-  for(const el of [start,load,reset,source,size,$('loadFleetRun'),$('loadAtcRun')])el.disabled=busy
-  $('loadAtcRun').hidden=!!world.review?.groups
+  for(const el of [start,load,reset,source,size,mode,$('loadStudy'),$('loadFleetRun'),$('loadAtcRun')])el.disabled=busy
+  $('loadAtcRun').hidden=!!world.review?.groups||!!world.review?.study||$('loadFleetRun').hidden
   reset.disabled=busy||!world.review
   start.textContent=source.value==='mock'?'Run mock':'Review with Luna…'
   if(!busy){
-   try{load.disabled=!readReview(localStorage,source.value)}
+   try{load.disabled=!readReview(localStorage,source.value,mode.value)}
    catch{load.disabled=true;progress('Saved batch unavailable. You can run a new review.')}
   }
  }
@@ -67,7 +83,7 @@ export function reviewPanel(world,refresh,pause,openDecisions,read,resetControl=
   filter.onchange=()=>{page=0;render()}
   prev.textContent='Previous';next.textContent='Next'
   prev.onclick=()=>{page--;render()};next.onclick=()=>{page++;render()}
-  if(run.groups){
+  if(run.groups||run.study){
    const bar=document.createElement('div')
    bar.className='row';bar.append(filter,prev,label,next);box.append(bar)
   }
@@ -77,7 +93,7 @@ export function reviewPanel(world,refresh,pause,openDecisions,read,resetControl=
   const provider=source.value
   let saved
   if(restore){
-   try{saved=readReview(localStorage,provider)}catch{}
+   try{saved=readReview(localStorage,provider,mode.value)}catch{}
    if(!saved)return progress('No valid saved review. Run a new batch.')
   }
   const n=saved?saved.length:size.valueAsNumber
@@ -112,6 +128,25 @@ export function reviewPanel(world,refresh,pause,openDecisions,read,resetControl=
  }
  $('loadFleetRun').onclick=loadFull
  $('loadAtcRun').onclick=()=>{openDecisions();loadFull()}
+ let initial
+ async function loadStudy(){
+  const previous=world.separationPolicy.mode
+  pause();controls(true);progress('Checking full-day benchmark…')
+  try{
+   const [base,plan]=await Promise.all([initial||read('center-initial'),read('center-'+mode.value)])
+   const run=studyRun(world,base,plan,mode.value)
+   initial=base
+   selectMode()
+   $('ruleSet').value=mode.value
+   display(run)
+  }catch(error){
+   mode.value=previous
+   selectMode()
+   console.error(error)
+   progress('Benchmark unavailable. Check the Center files and retry Load full-day benchmark.')
+  }finally{controls()}
+ }
+ mode.onchange=$('loadStudy').onclick=loadStudy
  source.onchange=()=>controls()
  start.onclick=()=>begin(false)
  load.onclick=()=>begin(true)
@@ -120,8 +155,7 @@ export function reviewPanel(world,refresh,pause,openDecisions,read,resetControl=
  if(new URLSearchParams(location.search).get('review')==='luna')openDecisions()
  if(staticDemo&&!document.documentElement.hasAttribute('data-saved')){
   $('loadFleetRun').hidden=$('loadAtcRun').hidden=true
-  progress('Deterministic static replay · Saved run unavailable')
-  return
+  $('loadFleetRun').disabled=true
  }
- return loadFull()
+ return loadStudy()
 }

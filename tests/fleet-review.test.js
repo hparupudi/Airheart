@@ -19,12 +19,13 @@ test('mock acceptance, persistence, offline verification and deterministic rollb
  const run=await review(world,args)
  assert.equal(run.accepted,1)
  assert.equal(run.net,-1)
- assert.equal(run.scans['terminal/0/sim'].events.length,0)
+ assert.equal(run.scans['standardized/0/sim'].events.length,0)
  assert.deepEqual(world,baseline)
  const data=new Map([['controller','untouched']])
  const storage={getItem:key=>data.get(key),setItem:(key,value)=>data.set(key,value)}
  saveReview(storage,run)
  assert.equal(readReview(storage,'luna'),undefined)
+ assert.equal(readReview(storage,'mock','context'),undefined)
  const saved=readReview(storage,'mock')
  assert.deepEqual(Object.keys(saved[0]),['caseId','choice','status','stamp'])
  const restored=await review(world,{n:1,provider:'mock',saved,propose:()=>assert.fail()})
@@ -46,7 +47,7 @@ test('removing a target at the expense of a new fixed-background conflict is rej
  assert.equal(run.rejected,1)
  assert.equal(run.net,0)
  assert.equal(run.changed.size,0)
- assert.match(run.decisions[0].reason,/worsens/)
+ assert.equal(run.decisions[0].reason,'New conflict')
 })
 test('new, longer, closer and higher-tier encounters cannot hide behind fewer totals',()=>{
  const e={ids:[4,5],start:1,end:20,duration:19,minH:.8,minV:100,slant:1000,rank:1}

@@ -36,6 +36,7 @@ const run=JSON.parse(raw),paths=new Map(run.changed)
 assert.equal(run.sourceHash,terminal.base)
 assert.equal(run.provider,'luna')
 const index=reservations(airports),changed=new Set(),excluded={}
+index.legacy=true
 for(const f of flights){
  f.demand=!!f.fleet.path&&!f.terminal
  index.commit(f,f.sim)

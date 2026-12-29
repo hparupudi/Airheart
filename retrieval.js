@@ -1,6 +1,7 @@
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 
+import {centerContext,centerSource} from './artcc-retrieval.js'
 import {profile} from './public/ztl/profiles.js'
 const {docs,passages:archive}=JSON.parse(gunzipSync(readFileSync(new URL('./manuals/faa.json.gz',import.meta.url))))
 const orders=JSON.parse(gunzipSync(readFileSync(new URL('./manuals/orders.json.gz',import.meta.url))))
@@ -45,18 +46,19 @@ export function search(query,limit=8,{date,book,groups}={}){
  return [...scores].sort((a,b)=>b[1]-a[1]).slice(0,limit).map(([i])=>passages[i])
 }
 export function source(id){
+ if(typeof id==='string'&&id.startsWith('ZTL-'))return centerSource(id)
  const p=lookup.get(id)
  if(!p)return null
  const d=p.edition==='CC'?{order:'JO 7110.65CC Corrected',url:'https://www.faa.gov/documentLibrary/media/Order/7110.65CC_Basic_dtd_12-24-26_Corrected.pdf'}:docs[p.book]
  return {...p,order:d.order,url:d.url+'#page='+p.page}
 }
 const topics={
- ARTCC:['4-5-1 vertical separation minima altitude flight level','5-5-4 radar separation en route miles','5-6-1 vectoring controlled airspace','5-4-5 transferring controller handoff'],
  TRACON:['5-5-4 terminal radar separation minima','5-6-1 vectoring separation approach','5-7-1 speed adjustment restrictions','5-9-1 vectors final approach course'],
  Ground:['3-7-2 taxi ground movement operations route','3-7-4 runway proximity hold short','3-7-1 ground traffic movement conflict','3-7-3 ground operations taxiing'],
  Tower:['3-10-3 same runway separation arrival','3-9-6 same runway separation departure','3-10-8 withholding landing clearance','3-10-6 anticipating separation']
 }
 export function retrieve(kind,c){
+ if(kind==='ARTCC')return centerContext(c).passages
  const queries=[...topics[kind]]
  const options={date:c.date,book:'ATC'}
  const requested={minimumFuel:'2-1-8',handoff:'5-4-5',receiving:'5-4-6',pointOut:'5-4-7',emergency:'10-2',automation:'13-1',relief:'A',weatherDeviation:'B',sensitive:'2-1-31'}[c.scenario]
@@ -66,7 +68,6 @@ export function retrieve(kind,c){
  if(kind==='Tower'&&context.includes('takeoff'))queries[3]='3-9-11 cancellation takeoff clearance'
  if(kind==='Ground'&&context.includes('parking'))queries[3]='3-10-9 runway exiting taxi'
  if(kind==='TRACON'&&details.pair?.some(p=>p.verticalRateFpm>500))queries[3]='5-8-1 radar departures departure separation'
- if(kind==='ARTCC'&&c.failed?.includes('Acceleration limit'))queries[3]='5-7-3 speed assignments altitude'
  if(surface&&/\b(fg|bkn00[1-4]|ovc00[1-4])\b/i.test(JSON.stringify(details.weather)))queries[3]='3-1-12 visually scanning runways visibility'
  const results=[]
  if(requested)queries.unshift(requested.length===1?'Appendix '+requested:requested)
@@ -85,11 +86,10 @@ export function retrieve(kind,c){
  const groups=[...new Set(results.map(r=>r.group).concat(['2-1','2-4',...(c.applicableSections||[])]))]
  const dynamicHit=search(dynamic,120,{...options,groups}).find(p=>p.text.length>250&&!results.some(r=>r.section===p.section))
  if(dynamicHit)results.push(dynamicHit)
- const training=kind==='ARTCC'?'en route radar simulation scenarios speed control conflict separation':
-  kind==='TRACON'?'terminal radar simulation approach separation vectoring scenarios':
+ const training=kind==='TRACON'?'terminal radar simulation approach separation vectoring scenarios':
   kind==='Tower'?'tower local control runway airport traffic scenario simulation':'ground control tower airport taxi simulation scenarios'
  const page=search(training,600,{book:'TRN',date:c.date}).find(x=>x.text.length>240&&
-   (kind==='ARTCC'?/en route/i:/terminal|tower/i).test(x.heading+' '+x.text))
+   /terminal|tower/i.test(x.heading+' '+x.text))
  if(page)results.push(page)
  return results.map(p=>({id:p.id,order:source(p.id).order,pdfPage:p.page,paragraph:p.section||p.heading,excerpt:p.text}))
 }

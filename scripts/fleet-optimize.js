@@ -2,7 +2,7 @@ import {compare,piece,record,evaluate} from '../public/ztl/benchmark.js'
 
 // Dynamic reservations indexed by UTC and latitude. Store each short
 // continuous leg in all touched bins, but compare each pair exactly once.
-export function reservations(airports){
+export function reservations(airports,policy){
  const bins=new Map(),stored=new Map()
  function visit(f,path,fn){
   for(let i=1;i<path.length;i++){
@@ -29,8 +29,8 @@ export function reservations(airports){
   })
   if(f.demand)stored.set(f.id,refs)
  }
- function scan(f,path,floor=-Infinity,scenario='terminal'){
-  const hits=[]
+ function scan(f,path,floor=-Infinity,scenario=policy??'terminal',continuous=false){
+  const hits=[],pad=scenario?.resolve?5000:2000
   visit(f,path,(time,a)=>{
    const lo=Math.floor((a.south-.17)*5),hi=Math.floor((a.north+.17)*5)
    for(let y=lo;y<=hi;y++){
@@ -38,7 +38,7 @@ export function reservations(airports){
     if(!bin)continue
     for(const b of bin){
      if(a.f.hex===b.f.hex||a.east+.22<b.west||b.east+.22<a.west||
-       a.top+2000<=b.bottom||b.top+2000<=a.bottom||y!==Math.max(lo,Math.floor(b.south*5)))continue
+       a.top+pad<=b.bottom||b.top+pad<=a.bottom||y!==Math.max(lo,Math.floor(b.south*5)))continue
      let from=Math.max(a.t,b.t),to=Math.min(a.end,b.end)
      if(floor!==-Infinity){
       if(a.top<floor||b.top<floor)continue
@@ -55,10 +55,16 @@ export function reservations(airports){
   })
   const events=[],latest=new Map()
   hits.sort((a,b)=>a.start-b.start)
-  for(const e of hits)record(events,latest,e)
+  for(const e of hits){
+   if(continuous){
+    if(e.duration<=1e-8)continue
+    e.parts=[{...e}]
+   }
+   record(events,latest,e,continuous)
+  }
   return events
  }
- return {commit,scan}
+ return {commit,scan,policy}
 }
 
 export function score(events){
@@ -79,13 +85,13 @@ export function better(a,b,protect=false){
  for(let i=0;i<a.length;i++)if(a[i]!==b[i])return a[i]<b[i]
  return false
 }
-export function fleetScan(flights,key,airports,floor=-Infinity){
- return evaluate(flights.map(f=>({...f,start:0,end:86400})),key,airports,{floor})
+export function fleetScan(flights,key,airports,floor=-Infinity,scenario){
+ return evaluate(flights.map(f=>({...f,start:0,end:86400})),key,airports,{floor,scenario})
 }
-export async function optimize(flights,airports,alternatives){
- const index=reservations(airports)
+export async function optimize(flights,airports,alternatives,policy){
+ const index=reservations(airports,policy)
  for(const f of flights)index.commit(f,f.sim)
- const before=await fleetScan(flights,'sim',airports)
+ const before=await fleetScan(flights,'sim',airports,-Infinity,policy)
  let audit=before
  for(let pass=0;pass<5;pass++){
   let changes=0
@@ -102,7 +108,7 @@ export async function optimize(flights,airports,alternatives){
     const candidate=score(index.scan(f,proposal.path))
     if(pass===4&&candidate[0]>=baseline[0])continue
     if(!better(candidate,best,pass===4))continue
-    if(index.scan(f,proposal.path,-Infinity,'guard').length)continue
+    if(index.scan(f,proposal.path,-Infinity,policy?.guard??'guard').length)continue
     best=candidate;choice=proposal
     if(!best[2])break
    }
@@ -111,7 +117,7 @@ export async function optimize(flights,airports,alternatives){
    f.plan=choice;f.sim=choice.path
    changes++
   }
-  const next=await fleetScan(flights,'sim',airports)
+  const next=await fleetScan(flights,'sim',airports,-Infinity,policy)
   console.log('Pass',pass+1,'changes',changes,'episodes',next.events.length,'tiers',next.levels)
   if(changes&&!better(score(next.events),score(audit.events),pass===4))throw Error('Full fleet check disagrees with reservations')
   audit=next

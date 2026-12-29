@@ -1,3 +1,4 @@
+import {centerGuidance} from './artcc-retrieval.js'
 import {profile} from './public/ztl/profiles.js'
 import {readFileSync} from 'node:fs'
 export const model=process.env.OPENAI_MODEL||'gpt-6-luna'
@@ -36,12 +37,12 @@ export async function decide(key,{kind,facility,cases},send=fetch){
  if(!roles.has(kind)||!cases?.length||cases.length!==1||!/^[A-Z0-9 -]{1,16}$/.test(facility))throw Error('Invalid batch')
  const rules=profile(cases[0].date)
  if(!rules.edition||cases[0].mode==='causal')throw Error('Unsupported decision profile')
- const briefing=rules.edition==='BB'?[common,replay,roles.get(kind)]:['Use only supplied corrected CC excerpts. Escalate all incomplete conditions.',replay]
+ const briefing=kind==='ARTCC'?[centerGuidance,'Evaluate crossing, converging, overtaking and level-change encounters. Account for surrounding traffic and coordination.']:rules.edition==='BB'?[common,replay,roles.get(kind)]:['Use only supplied corrected CC excerpts. Escalate all incomplete conditions.',replay]
  const formatSchema=object({results:{type:'array',minItems:1,maxItems:1,items:row}})
  const response=await send('https://api.openai.com/v1/responses',{method:'POST',redirect:'error',
   headers:{authorization:'Bearer '+key,'content-type':'application/json'},signal:AbortSignal.timeout(120000),
   body:JSON.stringify({model,store:false,max_output_tokens:4096,...(model==='gpt-6-luna'?{reasoning:{effort:'low'}}:{}),
-   instructions:[...briefing,'Dated research profile '+rules.date+'. Notice review required: '+rules.notices.map(n=>n.id).join(', '),'Act as the '+facility+' '+kind+' simulation agent.',task].join('\n'),
+   instructions:[...briefing,'Dated research profile '+rules.date+'. Notice review required: '+(rules.notices.filter(n=>kind!=='ARTCC'||['802','803'].includes(n.id)).map(n=>n.id).join(', ')||'none in scope'),'Act as the '+facility+' '+kind+' simulation agent.',task].join('\n'),
    input:JSON.stringify(cases),text:{format:{type:'json_schema',name:'facility_decisions',strict:true,schema:formatSchema}}})})
  if(!response.ok){
   const code=(await response.json().catch(()=>null))?.error?.code

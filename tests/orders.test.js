@@ -18,7 +18,10 @@ for(const [scenario,ref] of Object.entries(refs)){
    c.passages=retrieve('ARTCC',c)
    const [answer]=await decide('mock',{kind:'ARTCC',facility:'ZTL',cases:[c]},async(url,init)=>{
     const body=JSON.parse(init.body),p=JSON.parse(body.input)[0].passages[0]
-    assert.ok([source(p.id).group,p.paragraph].includes(ref))
+    const record=source(p.id)
+    assert.ok([record.group,record.section].includes(ref))
+    assert.equal(p.paragraph,record.clause)
+    assert.ok(p.excerpt.length>50)
     assert.match(p.order,new RegExp(edition))
     return Response.json({status:'completed',output:[{content:[{type:'output_text',text:JSON.stringify({results:[{index:0,actions:[],reason:'missing',disposition:'humanReview',citationIds:[]}]})}]}]})
    })
