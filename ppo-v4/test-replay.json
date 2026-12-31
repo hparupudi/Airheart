@@ -1,0 +1,12 @@
+[
+  {
+    "model": "d8f008e06bbbd77b1760a26313251da7c0e0c876ad93839b5e00bd31714b9863",
+    "targets": 4000,
+    "rate": 0.7525,
+    "cleared": 3010,
+    "accepted": 1881,
+    "rejected": 320,
+    "abstained": 616,
+    "superseded": 1183
+  }
+]

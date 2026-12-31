@@ -1,0 +1,358 @@
+{
+  "model": "d8f008e06bbbd77b1760a26313251da7c0e0c876ad93839b5e00bd31714b9863",
+  "parent": "742f602becda68855ceed74ff86d389312763644c7bd389cbce1f07a7d1ab5a5",
+  "counts": {
+    "train": {
+      "standardized": 261,
+      "context": 357
+    },
+    "validation": {
+      "standardized": 62,
+      "context": 79
+    }
+  },
+  "history": [
+    {
+      "update": 0,
+      "score": [
+        74,
+        0
+      ],
+      "outcomes": {
+        "standardized": {
+          "abstained": 23,
+          "cleared": 42,
+          "accepted": 35,
+          "superseded": 4
+        },
+        "context": {
+          "abstained": 49,
+          "cleared": 32,
+          "accepted": 28,
+          "superseded": 2
+        }
+      }
+    },
+    {
+      "update": 5,
+      "score": [
+        74,
+        0
+      ],
+      "outcomes": {
+        "standardized": {
+          "abstained": 23,
+          "cleared": 42,
+          "accepted": 35,
+          "superseded": 4
+        },
+        "context": {
+          "abstained": 49,
+          "cleared": 32,
+          "accepted": 28,
+          "superseded": 2
+        }
+      }
+    },
+    {
+      "update": 10,
+      "score": [
+        74,
+        0
+      ],
+      "outcomes": {
+        "standardized": {
+          "abstained": 23,
+          "cleared": 42,
+          "accepted": 35,
+          "superseded": 4
+        },
+        "context": {
+          "abstained": 49,
+          "cleared": 32,
+          "accepted": 28,
+          "superseded": 2
+        }
+      }
+    },
+    {
+      "update": 15,
+      "score": [
+        74,
+        0
+      ],
+      "outcomes": {
+        "standardized": {
+          "abstained": 23,
+          "cleared": 42,
+          "accepted": 35,
+          "superseded": 4
+        },
+        "context": {
+          "abstained": 49,
+          "cleared": 32,
+          "accepted": 28,
+          "superseded": 2
+        }
+      }
+    },
+    {
+      "update": 20,
+      "score": [
+        74,
+        0
+      ],
+      "outcomes": {
+        "standardized": {
+          "abstained": 23,
+          "cleared": 42,
+          "accepted": 35,
+          "superseded": 4
+        },
+        "context": {
+          "abstained": 49,
+          "cleared": 32,
+          "accepted": 28,
+          "superseded": 2
+        }
+      }
+    },
+    {
+      "update": 25,
+      "score": [
+        74,
+        0
+      ],
+      "outcomes": {
+        "standardized": {
+          "abstained": 23,
+          "cleared": 42,
+          "accepted": 35,
+          "superseded": 4
+        },
+        "context": {
+          "abstained": 49,
+          "cleared": 32,
+          "accepted": 28,
+          "superseded": 2
+        }
+      }
+    },
+    {
+      "update": 30,
+      "score": [
+        74,
+        0
+      ],
+      "outcomes": {
+        "standardized": {
+          "abstained": 23,
+          "cleared": 42,
+          "accepted": 35,
+          "superseded": 4
+        },
+        "context": {
+          "abstained": 49,
+          "cleared": 32,
+          "accepted": 28,
+          "superseded": 2
+        }
+      }
+    },
+    {
+      "update": 35,
+      "score": [
+        74,
+        0
+      ],
+      "outcomes": {
+        "standardized": {
+          "abstained": 23,
+          "cleared": 42,
+          "accepted": 35,
+          "superseded": 4
+        },
+        "context": {
+          "abstained": 49,
+          "cleared": 32,
+          "accepted": 28,
+          "superseded": 2
+        }
+      }
+    },
+    {
+      "update": 40,
+      "score": [
+        74,
+        0
+      ],
+      "outcomes": {
+        "standardized": {
+          "abstained": 23,
+          "cleared": 42,
+          "accepted": 35,
+          "superseded": 4
+        },
+        "context": {
+          "abstained": 49,
+          "cleared": 32,
+          "accepted": 28,
+          "superseded": 2
+        }
+      }
+    },
+    {
+      "update": 45,
+      "score": [
+        74,
+        0
+      ],
+      "outcomes": {
+        "standardized": {
+          "abstained": 23,
+          "cleared": 42,
+          "accepted": 35,
+          "superseded": 4
+        },
+        "context": {
+          "abstained": 49,
+          "cleared": 32,
+          "accepted": 28,
+          "superseded": 2
+        }
+      }
+    },
+    {
+      "update": 50,
+      "score": [
+        74,
+        0
+      ],
+      "outcomes": {
+        "standardized": {
+          "abstained": 23,
+          "cleared": 42,
+          "accepted": 35,
+          "superseded": 4
+        },
+        "context": {
+          "abstained": 49,
+          "cleared": 32,
+          "accepted": 28,
+          "superseded": 2
+        }
+      }
+    },
+    {
+      "update": 55,
+      "score": [
+        74,
+        0
+      ],
+      "outcomes": {
+        "standardized": {
+          "abstained": 23,
+          "cleared": 42,
+          "accepted": 35,
+          "superseded": 4
+        },
+        "context": {
+          "abstained": 49,
+          "cleared": 32,
+          "accepted": 28,
+          "superseded": 2
+        }
+      }
+    },
+    {
+      "update": 60,
+      "score": [
+        74,
+        0
+      ],
+      "outcomes": {
+        "standardized": {
+          "abstained": 23,
+          "cleared": 42,
+          "accepted": 35,
+          "superseded": 4
+        },
+        "context": {
+          "abstained": 49,
+          "cleared": 32,
+          "accepted": 28,
+          "superseded": 2
+        }
+      }
+    }
+  ],
+  "worlds": {
+    "standardized": {
+      "mode": "standardized",
+      "seed": 240401,
+      "schedule": "4f7542c2e21b65bdd452160d211435417905c90f45f61aef2cf05fec81f39ac5",
+      "provenance": {
+        "graph": "e518ab2839b144e2e6cc10202817670a93a55d7a0452247d9866e096d385de24",
+        "unlocked": 4152,
+        "terminalLocked": 3537,
+        "fixed": 5603
+      },
+      "flights": 13292,
+      "perturbed": 2334,
+      "heldAircraft": 1248,
+      "initial": {
+        "high": 2432,
+        "artcc": 2362
+      },
+      "tasks": 1868,
+      "eligible": 327
+    },
+    "context": {
+      "mode": "context",
+      "seed": 240402,
+      "schedule": "4f7542c2e21b65bdd452160d211435417905c90f45f61aef2cf05fec81f39ac5",
+      "provenance": {
+        "graph": "e518ab2839b144e2e6cc10202817670a93a55d7a0452247d9866e096d385de24",
+        "unlocked": 4152,
+        "terminalLocked": 3537,
+        "fixed": 5603
+      },
+      "flights": 13292,
+      "perturbed": 2345,
+      "heldAircraft": 1248,
+      "initial": {
+        "high": 3832,
+        "artcc": 3751
+      },
+      "tasks": 3165,
+      "eligible": 443
+    }
+  },
+  "counters": {
+    "standardized": {
+      "attempts": 4858,
+      "checks": 49
+    },
+    "context": {
+      "attempts": 3780,
+      "checks": 38
+    }
+  },
+  "config": {
+    "seed": 240403,
+    "updates": 60,
+    "batchPerMode": 144,
+    "epochs": 4,
+    "mini": 128,
+    "lr": 0.00042,
+    "clip": 0.15,
+    "entropy": 0.02,
+    "gamma": 0.99,
+    "lam": 0.95,
+    "validationStart": 69120
+  },
+  "update": 5,
+  "device": "cpu",
+  "activeTrainingDecisions": 16225,
+  "episodes": 11600
+}

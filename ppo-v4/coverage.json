@@ -1,0 +1,98 @@
+{
+  "test": {
+    "total": 4000,
+    "locked": 0,
+    "clearHint": 3331,
+    "choiceChanges": 514,
+    "abstentionChanges": 0,
+    "v3Cleared": 3014,
+    "v4Cleared": 3010,
+    "v3Accepted": 1888
+  },
+  "full": [
+    {
+      "profile": "standardized",
+      "scope": "high",
+      "total": 2384,
+      "locked": 588,
+      "noMenu": 8,
+      "noClearHint": 534,
+      "clearHint": 1254,
+      "adjustable": 1796,
+      "cleared": 928,
+      "fullRate": 0.38926174496644295,
+      "adjustableRate": 0.5167037861915368,
+      "clearHintRate": 0.5260067114093959,
+      "v3QueueDecisions": {
+        "accepted": 787,
+        "rejected": 27,
+        "abstained": 389,
+        "superseded": 585
+      },
+      "v3AllAccepted": 793
+    },
+    {
+      "profile": "standardized",
+      "scope": "artcc",
+      "total": 2308,
+      "locked": 665,
+      "noMenu": 0,
+      "noClearHint": 409,
+      "clearHint": 1234,
+      "adjustable": 1643,
+      "cleared": 913,
+      "fullRate": 0.395580589254766,
+      "adjustableRate": 0.5556908094948265,
+      "clearHintRate": 0.5346620450606586,
+      "v3QueueDecisions": {
+        "accepted": 771,
+        "rejected": 26,
+        "abstained": 275,
+        "superseded": 569
+      },
+      "v3AllAccepted": 793
+    },
+    {
+      "profile": "context",
+      "scope": "high",
+      "total": 3705,
+      "locked": 684,
+      "noMenu": 6,
+      "noClearHint": 1324,
+      "clearHint": 1691,
+      "adjustable": 3021,
+      "cleared": 1099,
+      "fullRate": 0.29662618083670717,
+      "adjustableRate": 0.3637868255544522,
+      "clearHintRate": 0.4564102564102564,
+      "v3QueueDecisions": {
+        "accepted": 936,
+        "rejected": 38,
+        "abstained": 990,
+        "superseded": 1051
+      },
+      "v3AllAccepted": 936
+    },
+    {
+      "profile": "context",
+      "scope": "artcc",
+      "total": 3642,
+      "locked": 770,
+      "noMenu": 0,
+      "noClearHint": 1184,
+      "clearHint": 1688,
+      "adjustable": 2872,
+      "cleared": 1098,
+      "fullRate": 0.3014827018121911,
+      "adjustableRate": 0.38231197771587744,
+      "clearHintRate": 0.4634816035145524,
+      "v3QueueDecisions": {
+        "accepted": 932,
+        "rejected": 38,
+        "abstained": 859,
+        "superseded": 1040
+      },
+      "v3AllAccepted": 936
+    }
+  ]
+}

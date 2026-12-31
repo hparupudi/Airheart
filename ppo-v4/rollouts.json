@@ -1,0 +1,21 @@
+{
+  "sampledDistinct": 618,
+  "trainingSlots": {
+    "abstained": 8406,
+    "accepted": 7740,
+    "superseded": 1159,
+    "rejected": 79
+  },
+  "episodeLengths": {
+    "1": 8763,
+    "9": 29,
+    "4": 224,
+    "2": 1748,
+    "3": 432,
+    "7": 55,
+    "5": 145,
+    "6": 131,
+    "8": 49,
+    "16": 24
+  }
+}
