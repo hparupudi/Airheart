@@ -1,0 +1,304 @@
+{
+  "standardized": {
+    "provider": "ppo",
+    "profile": "standardized",
+    "model": "4364c9f6d489e178912e638ee66288543d784a2cefca5be7c35a26517b8a765a",
+    "dataset": "39a04900e2aa3558886677b68519cab1607bd95d467b821c945b50b92c35ff23",
+    "plan": {
+      "binding": "0d242c5cf8a2b18088b6124bb403a3764cc0f9c59939da04120d970ca6c1531b",
+      "key": "standardized",
+      "cases": 61,
+      "grounded": 37,
+      "requests": 8,
+      "possible": 26
+    },
+    "initial": {
+      "standardized": {
+        "high": 2384,
+        "artcc": 2308
+      },
+      "context": {
+        "high": 3705,
+        "artcc": 3642
+      }
+    },
+    "scheduled": {
+      "standardized": {
+        "high": 150,
+        "artcc": 312
+      },
+      "context": {
+        "high": 1642,
+        "artcc": 1799
+      }
+    },
+    "coverage": {
+      "segments": 13292,
+      "typed": 12661,
+      "aircraftRecords": 0,
+      "pairRecords": 0,
+      "directives": 0
+    },
+    "reoptimized": 10,
+    "deterministic": {
+      "high": 140,
+      "artcc": 302
+    },
+    "combined": {
+      "high": 115,
+      "artcc": 280
+    },
+    "increment": {
+      "high": {
+        "before": 140,
+        "remaining": 115,
+        "net": 25,
+        "percent": 17.857142857142858
+      },
+      "artcc": {
+        "before": 302,
+        "remaining": 280,
+        "net": 22,
+        "percent": 7.28476821192053
+      }
+    },
+    "total": {
+      "high": {
+        "before": 2384,
+        "remaining": 115,
+        "net": 2269,
+        "percent": 95.1761744966443
+      },
+      "artcc": {
+        "before": 2308,
+        "remaining": 280,
+        "net": 2028,
+        "percent": 87.8682842287695
+      }
+    },
+    "crossProfile": "context",
+    "crossScore": {
+      "high": {
+        "before": 3705,
+        "remaining": 1627,
+        "net": 2078,
+        "percent": 56.0863697705803
+      },
+      "artcc": {
+        "before": 3642,
+        "remaining": 1788,
+        "net": 1854,
+        "percent": 50.906095551894566
+      }
+    },
+    "outcomes": {
+      "skipped": 37,
+      "accepted": 24
+    },
+    "luna": {
+      "combined": {
+        "high": 117,
+        "artcc": 282
+      },
+      "outcomes": {
+        "skipped": 24,
+        "rejected": 15,
+        "accepted": 22
+      }
+    },
+    "comparison": {
+      "high": {
+        "initial": 2384,
+        "solver": 140,
+        "solverLuna": 117,
+        "solverPPO": 115,
+        "solverChanges": {
+          "resolved": 2343,
+          "new": 99,
+          "worsened": 5,
+          "remaining": 140
+        },
+        "ppoChanges": {
+          "resolved": 25,
+          "new": 0,
+          "worsened": 0,
+          "remaining": 115
+        }
+      },
+      "artcc": {
+        "initial": 2308,
+        "solver": 302,
+        "solverLuna": 282,
+        "solverPPO": 280,
+        "solverChanges": {
+          "resolved": 2054,
+          "new": 48,
+          "worsened": 9,
+          "remaining": 302
+        },
+        "ppoChanges": {
+          "resolved": 22,
+          "new": 0,
+          "worsened": 0,
+          "remaining": 280
+        }
+      }
+    },
+    "reasons": {
+      "Abstained": 35,
+      "Superseded": 2
+    }
+  },
+  "context": {
+    "provider": "ppo",
+    "profile": "context",
+    "model": "4364c9f6d489e178912e638ee66288543d784a2cefca5be7c35a26517b8a765a",
+    "dataset": "39a04900e2aa3558886677b68519cab1607bd95d467b821c945b50b92c35ff23",
+    "plan": {
+      "binding": "97ed824a01e0207d7d8e3f1c84a86e76cb8b2b3b9ad89304aa8541b2ff45760c",
+      "key": "context",
+      "cases": 1200,
+      "grounded": 1175,
+      "requests": 151,
+      "possible": 826
+    },
+    "initial": {
+      "standardized": {
+        "high": 2384,
+        "artcc": 2308
+      },
+      "context": {
+        "high": 3705,
+        "artcc": 3642
+      }
+    },
+    "scheduled": {
+      "standardized": {
+        "high": 150,
+        "artcc": 312
+      },
+      "context": {
+        "high": 1642,
+        "artcc": 1799
+      }
+    },
+    "coverage": {
+      "segments": 13292,
+      "typed": 12661,
+      "aircraftRecords": 0,
+      "pairRecords": 0,
+      "directives": 0
+    },
+    "reoptimized": 205,
+    "deterministic": {
+      "high": 1380,
+      "artcc": 1543
+    },
+    "combined": {
+      "high": 829,
+      "artcc": 991
+    },
+    "increment": {
+      "high": {
+        "before": 1380,
+        "remaining": 829,
+        "net": 551,
+        "percent": 39.927536231884055
+      },
+      "artcc": {
+        "before": 1543,
+        "remaining": 991,
+        "net": 552,
+        "percent": 35.77446532728451
+      }
+    },
+    "total": {
+      "high": {
+        "before": 3705,
+        "remaining": 829,
+        "net": 2876,
+        "percent": 77.62483130904184
+      },
+      "artcc": {
+        "before": 3642,
+        "remaining": 991,
+        "net": 2651,
+        "percent": 72.7896760021966
+      }
+    },
+    "crossProfile": "standardized",
+    "crossScore": {
+      "high": {
+        "before": 2384,
+        "remaining": 138,
+        "net": 2246,
+        "percent": 94.21140939597315
+      },
+      "artcc": {
+        "before": 2308,
+        "remaining": 299,
+        "net": 2009,
+        "percent": 87.04506065857886
+      }
+    },
+    "outcomes": {
+      "skipped": 661,
+      "accepted": 534,
+      "rejected": 5
+    },
+    "luna": {
+      "combined": {
+        "high": 850,
+        "artcc": 1012
+      },
+      "outcomes": {
+        "skipped": 509,
+        "accepted": 508,
+        "rejected": 183
+      }
+    },
+    "comparison": {
+      "high": {
+        "initial": 3705,
+        "solver": 1380,
+        "solverLuna": 850,
+        "solverPPO": 829,
+        "solverChanges": {
+          "resolved": 3081,
+          "new": 756,
+          "worsened": 246,
+          "remaining": 1380
+        },
+        "ppoChanges": {
+          "resolved": 551,
+          "new": 0,
+          "worsened": 0,
+          "remaining": 829
+        }
+      },
+      "artcc": {
+        "initial": 3642,
+        "solver": 1543,
+        "solverLuna": 1012,
+        "solverPPO": 991,
+        "solverChanges": {
+          "resolved": 2797,
+          "new": 698,
+          "worsened": 250,
+          "remaining": 1543
+        },
+        "ppoChanges": {
+          "resolved": 552,
+          "new": 0,
+          "worsened": 0,
+          "remaining": 991
+        }
+      }
+    },
+    "reasons": {
+      "Abstained": 297,
+      "Superseded": 364,
+      "New conflict": 5
+    }
+  }
+}
