@@ -1,0 +1,22 @@
+[
+  {
+    "model": "48a7c11616ba10ce634c91ec8e9751cd6f6f3f17e6cff95b3f965483ac666d31",
+    "targets": 4000,
+    "rate": 0.66325,
+    "cleared": 2653,
+    "accepted": 1933,
+    "rejected": 289,
+    "abstained": 613,
+    "superseded": 1165
+  },
+  {
+    "model": "742f602becda68855ceed74ff86d389312763644c7bd389cbce1f07a7d1ab5a5",
+    "targets": 4000,
+    "rate": 0.7535,
+    "cleared": 3014,
+    "accepted": 1888,
+    "rejected": 309,
+    "abstained": 616,
+    "superseded": 1187
+  }
+]

@@ -1,0 +1,62 @@
+{
+  "sourcePairs": {
+    "train": 613,
+    "validation": 57,
+    "test": 52
+  },
+  "sourceAircraft": {
+    "train": 763,
+    "validation": 91,
+    "test": 82
+  },
+  "held": 1248,
+  "schedule": "4f7542c2e21b65bdd452160d211435417905c90f45f61aef2cf05fec81f39ac5",
+  "episodes": {
+    "train": 25000,
+    "validation": 1000,
+    "test": 1000
+  },
+  "stats": {
+    "train": {
+      "attempts": 28215,
+      "high": 95448,
+      "artcc": 89075,
+      "accepted": 494704,
+      "verified": 2066273,
+      "interactions": 3103419,
+      "blocks": 382246,
+      "multiple": 259700,
+      "solvable": 83953
+    },
+    "validation": {
+      "attempts": 1299,
+      "high": 3994,
+      "artcc": 3414,
+      "accepted": 21327,
+      "verified": 84014,
+      "interactions": 138753,
+      "blocks": 17652,
+      "multiple": 11357,
+      "solvable": 3486
+    },
+    "test": {
+      "attempts": 1107,
+      "high": 3770,
+      "artcc": 3486,
+      "accepted": 19480,
+      "verified": 82174,
+      "interactions": 122680,
+      "blocks": 14744,
+      "multiple": 10290,
+      "solvable": 3330
+    }
+  },
+  "distinct": 108000,
+  "horizon": 4,
+  "shard": 250,
+  "encoder": "48e61e40bc9671db5b7798a1e56f236b1ad0c49789d54a1f39d909e3cb6a4395",
+  "files": {
+    "packets.jsonl.gz": "5998a171337573dcb69ee6a6216a25f7979cd63b467b745f4c637e67ae071915",
+    "encounters.bin.gz": "4911d30df3ea1568b0efd88b1207c477869efa70d979a211f0c981588770d1ee"
+  }
+}

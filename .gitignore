@@ -7,3 +7,6 @@ dist/
 .replay-*/
 .vercel
 .env*
+
+# Local generated Colab replay archive (exceeds GitHub file limit)
+/ppo-v3/airheart-replay.zip

@@ -1,0 +1,41 @@
+{
+  "model": "48a7c11616ba10ce634c91ec8e9751cd6f6f3f17e6cff95b3f965483ac666d31",
+  "profiles": {
+    "standardized": {
+      "high": {
+        "initial": 2384,
+        "solver": 140,
+        "solverLuna": 117,
+        "independent": 1518,
+        "solverPPO": 115,
+        "stacked": 114
+      },
+      "artcc": {
+        "initial": 2308,
+        "solver": 302,
+        "solverLuna": 282,
+        "independent": 1457,
+        "solverPPO": 280,
+        "stacked": 279
+      }
+    },
+    "context": {
+      "high": {
+        "initial": 3705,
+        "solver": 1380,
+        "solverLuna": 850,
+        "independent": 2662,
+        "solverPPO": 828,
+        "stacked": 632
+      },
+      "artcc": {
+        "initial": 3642,
+        "solver": 1543,
+        "solverLuna": 1012,
+        "independent": 2600,
+        "solverPPO": 990,
+        "stacked": 794
+      }
+    }
+  }
+}

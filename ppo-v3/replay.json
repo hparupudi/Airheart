@@ -1,0 +1,781 @@
+{
+  "model": "742f602becda68855ceed74ff86d389312763644c7bd389cbce1f07a7d1ab5a5",
+  "previous": "48a7c11616ba10ce634c91ec8e9751cd6f6f3f17e6cff95b3f965483ac666d31",
+  "rows": [
+    {
+      "profile": "standardized",
+      "scope": "high",
+      "stage": "independent",
+      "initial": 2384,
+      "beforePPO": 2384,
+      "remaining": 1456,
+      "cleared": 928,
+      "previousRemaining": 1518,
+      "previousRate": 0.36325503355704697,
+      "rate": 0.38926174496644295,
+      "deltaPP": 2.6006711409395975,
+      "totalRate": 0.38926174496644295
+    },
+    {
+      "profile": "standardized",
+      "scope": "artcc",
+      "stage": "independent",
+      "initial": 2308,
+      "beforePPO": 2308,
+      "remaining": 1395,
+      "cleared": 913,
+      "previousRemaining": 1457,
+      "previousRate": 0.36871750433275563,
+      "rate": 0.395580589254766,
+      "deltaPP": 2.68630849220104,
+      "totalRate": 0.395580589254766
+    },
+    {
+      "profile": "standardized",
+      "scope": "high",
+      "stage": "solverPPO",
+      "initial": 2384,
+      "beforePPO": 140,
+      "remaining": 115,
+      "cleared": 25,
+      "previousRemaining": 115,
+      "previousRate": 0.17857142857142858,
+      "rate": 0.17857142857142858,
+      "deltaPP": 0.0,
+      "totalRate": 0.951761744966443
+    },
+    {
+      "profile": "standardized",
+      "scope": "artcc",
+      "stage": "solverPPO",
+      "initial": 2308,
+      "beforePPO": 302,
+      "remaining": 280,
+      "cleared": 22,
+      "previousRemaining": 280,
+      "previousRate": 0.0728476821192053,
+      "rate": 0.0728476821192053,
+      "deltaPP": 0.0,
+      "totalRate": 0.878682842287695
+    },
+    {
+      "profile": "standardized",
+      "scope": "high",
+      "stage": "stacked",
+      "initial": 2384,
+      "beforePPO": 117,
+      "remaining": 114,
+      "cleared": 3,
+      "previousRemaining": 114,
+      "previousRate": 0.02564102564102564,
+      "rate": 0.02564102564102564,
+      "deltaPP": 0.0,
+      "totalRate": 0.9521812080536913
+    },
+    {
+      "profile": "standardized",
+      "scope": "artcc",
+      "stage": "stacked",
+      "initial": 2308,
+      "beforePPO": 282,
+      "remaining": 279,
+      "cleared": 3,
+      "previousRemaining": 279,
+      "previousRate": 0.010638297872340425,
+      "rate": 0.010638297872340425,
+      "deltaPP": 0.0,
+      "totalRate": 0.8791161178509532
+    },
+    {
+      "profile": "context",
+      "scope": "high",
+      "stage": "independent",
+      "initial": 3705,
+      "beforePPO": 3705,
+      "remaining": 2606,
+      "cleared": 1099,
+      "previousRemaining": 2662,
+      "previousRate": 0.2815114709851552,
+      "rate": 0.29662618083670717,
+      "deltaPP": 1.5114709851551957,
+      "totalRate": 0.29662618083670717
+    },
+    {
+      "profile": "context",
+      "scope": "artcc",
+      "stage": "independent",
+      "initial": 3642,
+      "beforePPO": 3642,
+      "remaining": 2544,
+      "cleared": 1098,
+      "previousRemaining": 2600,
+      "previousRate": 0.28610653487095,
+      "rate": 0.3014827018121911,
+      "deltaPP": 1.5376166941241076,
+      "totalRate": 0.3014827018121911
+    },
+    {
+      "profile": "context",
+      "scope": "high",
+      "stage": "solverPPO",
+      "initial": 3705,
+      "beforePPO": 1380,
+      "remaining": 804,
+      "cleared": 576,
+      "previousRemaining": 828,
+      "previousRate": 0.4,
+      "rate": 0.41739130434782606,
+      "deltaPP": 1.7391304347826086,
+      "totalRate": 0.7829959514170041
+    },
+    {
+      "profile": "context",
+      "scope": "artcc",
+      "stage": "solverPPO",
+      "initial": 3642,
+      "beforePPO": 1543,
+      "remaining": 965,
+      "cleared": 578,
+      "previousRemaining": 990,
+      "previousRate": 0.35839274141283217,
+      "rate": 0.3745949449125081,
+      "deltaPP": 1.6202203499675956,
+      "totalRate": 0.7350356946732565
+    },
+    {
+      "profile": "context",
+      "scope": "high",
+      "stage": "stacked",
+      "initial": 3705,
+      "beforePPO": 850,
+      "remaining": 628,
+      "cleared": 222,
+      "previousRemaining": 632,
+      "previousRate": 0.2564705882352941,
+      "rate": 0.2611764705882353,
+      "deltaPP": 0.47058823529411764,
+      "totalRate": 0.8304993252361673
+    },
+    {
+      "profile": "context",
+      "scope": "artcc",
+      "stage": "stacked",
+      "initial": 3642,
+      "beforePPO": 1012,
+      "remaining": 790,
+      "cleared": 222,
+      "previousRemaining": 794,
+      "previousRate": 0.21541501976284586,
+      "rate": 0.21936758893280633,
+      "deltaPP": 0.3952569169960474,
+      "totalRate": 0.7830862163646348
+    }
+  ],
+  "profiles": {
+    "standardized": {
+      "independent": {
+        "profile": "standardized",
+        "stage": "independent",
+        "model": "742f602becda68855ceed74ff86d389312763644c7bd389cbce1f07a7d1ab5a5",
+        "update": 350,
+        "schedule": "4f7542c2e21b65bdd452160d211435417905c90f45f61aef2cf05fec81f39ac5",
+        "source": {
+          "graph": "e518ab2839b144e2e6cc10202817670a93a55d7a0452247d9866e096d385de24",
+          "unlocked": 4152,
+          "terminalLocked": 3537,
+          "fixed": 5603
+        },
+        "cases": 1816,
+        "contrast": {
+          "clearHints": 1263
+        },
+        "outcomes": {
+          "accepted": 793,
+          "rejected": 27,
+          "abstained": 408,
+          "superseded": 588
+        },
+        "scopeDecisions": {
+          "high": {
+            "accepted": 787,
+            "rejected": 27,
+            "abstained": 389,
+            "superseded": 585
+          },
+          "artcc": {
+            "accepted": 771,
+            "rejected": 26,
+            "abstained": 275,
+            "superseded": 569
+          }
+        },
+        "metrics": {
+          "high": {
+            "before": 2384,
+            "resolved": 928,
+            "new": 0,
+            "worsened": 0,
+            "remaining": 1456,
+            "net": 928,
+            "percent": 38.92617449664429
+          },
+          "artcc": {
+            "before": 2308,
+            "resolved": 913,
+            "new": 0,
+            "worsened": 0,
+            "remaining": 1395,
+            "net": 913,
+            "percent": 39.5580589254766
+          }
+        },
+        "audit": {
+          "0": {
+            "before": 19653,
+            "resolved": 938,
+            "new": 0,
+            "worsened": 0,
+            "remaining": 18715,
+            "net": 938,
+            "percent": 4.7728082226632065
+          },
+          "10000": {
+            "before": 2386,
+            "resolved": 928,
+            "new": 0,
+            "worsened": 0,
+            "remaining": 1458,
+            "net": 928,
+            "percent": 38.89354568315172
+          }
+        },
+        "decisionsHash": "a8a271f6fa5f3435547585eda774e801c264aab9ef6294b06678ce7163324f11"
+      },
+      "solverPPO": {
+        "provider": "ppo",
+        "profile": "standardized",
+        "model": "742f602becda68855ceed74ff86d389312763644c7bd389cbce1f07a7d1ab5a5",
+        "dataset": "4911d30df3ea1568b0efd88b1207c477869efa70d979a211f0c981588770d1ee",
+        "plan": {
+          "binding": "0d242c5cf8a2b18088b6124bb403a3764cc0f9c59939da04120d970ca6c1531b",
+          "key": "standardized",
+          "cases": 61,
+          "grounded": 37,
+          "requests": 8,
+          "possible": 26
+        },
+        "initial": {
+          "standardized": {
+            "high": 2384,
+            "artcc": 2308
+          },
+          "context": {
+            "high": 3705,
+            "artcc": 3642
+          }
+        },
+        "scheduled": {
+          "standardized": {
+            "high": 150,
+            "artcc": 312
+          },
+          "context": {
+            "high": 1642,
+            "artcc": 1799
+          }
+        },
+        "coverage": {
+          "segments": 13292,
+          "typed": 12661,
+          "aircraftRecords": 0,
+          "pairRecords": 0,
+          "directives": 0
+        },
+        "reoptimized": 10,
+        "deterministic": {
+          "high": 140,
+          "artcc": 302
+        },
+        "combined": {
+          "high": 115,
+          "artcc": 280
+        },
+        "increment": {
+          "high": {
+            "before": 140,
+            "remaining": 115,
+            "net": 25,
+            "percent": 17.857142857142858
+          },
+          "artcc": {
+            "before": 302,
+            "remaining": 280,
+            "net": 22,
+            "percent": 7.28476821192053
+          }
+        },
+        "total": {
+          "high": {
+            "before": 2384,
+            "remaining": 115,
+            "net": 2269,
+            "percent": 95.1761744966443
+          },
+          "artcc": {
+            "before": 2308,
+            "remaining": 280,
+            "net": 2028,
+            "percent": 87.8682842287695
+          }
+        },
+        "crossProfile": "context",
+        "crossScore": {
+          "high": {
+            "before": 3705,
+            "remaining": 1617,
+            "net": 2088,
+            "percent": 56.35627530364373
+          },
+          "artcc": {
+            "before": 3642,
+            "remaining": 1779,
+            "net": 1863,
+            "percent": 51.15321252059308
+          }
+        },
+        "outcomes": {
+          "skipped": 37,
+          "accepted": 24
+        },
+        "luna": {
+          "combined": {
+            "high": 117,
+            "artcc": 282
+          },
+          "outcomes": {
+            "skipped": 24,
+            "rejected": 15,
+            "accepted": 22
+          }
+        },
+        "comparison": {
+          "high": {
+            "initial": 2384,
+            "solver": 140,
+            "solverLuna": 117,
+            "solverPPO": 115,
+            "solverChanges": {
+              "resolved": 2343,
+              "new": 99,
+              "worsened": 5,
+              "remaining": 140
+            },
+            "ppoChanges": {
+              "resolved": 25,
+              "new": 0,
+              "worsened": 0,
+              "remaining": 115
+            }
+          },
+          "artcc": {
+            "initial": 2308,
+            "solver": 302,
+            "solverLuna": 282,
+            "solverPPO": 280,
+            "solverChanges": {
+              "resolved": 2054,
+              "new": 48,
+              "worsened": 9,
+              "remaining": 302
+            },
+            "ppoChanges": {
+              "resolved": 22,
+              "new": 0,
+              "worsened": 0,
+              "remaining": 280
+            }
+          }
+        }
+      },
+      "stacked": {
+        "profile": "standardized",
+        "stage": "stacked",
+        "model": "742f602becda68855ceed74ff86d389312763644c7bd389cbce1f07a7d1ab5a5",
+        "update": 350,
+        "schedule": "4f7542c2e21b65bdd452160d211435417905c90f45f61aef2cf05fec81f39ac5",
+        "source": {
+          "lunaAccepted": 22,
+          "archive": "d149885375eeed7332e91e0dfa6809602b0d1dcf3917a5123146e64071d38a44"
+        },
+        "cases": 37,
+        "contrast": {
+          "clearHints": 3
+        },
+        "outcomes": {
+          "accepted": 3,
+          "rejected": 0,
+          "abstained": 34,
+          "superseded": 0
+        },
+        "scopeDecisions": {
+          "high": {
+            "accepted": 3,
+            "rejected": 0,
+            "abstained": 31,
+            "superseded": 0
+          },
+          "artcc": {
+            "accepted": 3,
+            "rejected": 0,
+            "abstained": 16,
+            "superseded": 0
+          }
+        },
+        "metrics": {
+          "high": {
+            "before": 117,
+            "resolved": 3,
+            "new": 0,
+            "worsened": 0,
+            "remaining": 114,
+            "net": 3,
+            "percent": 2.5641025641025643
+          },
+          "artcc": {
+            "before": 282,
+            "resolved": 3,
+            "new": 0,
+            "worsened": 0,
+            "remaining": 279,
+            "net": 3,
+            "percent": 1.0638297872340425
+          }
+        },
+        "audit": {
+          "0": {
+            "before": 12694,
+            "resolved": 3,
+            "new": 0,
+            "worsened": 0,
+            "remaining": 12691,
+            "net": 3,
+            "percent": 0.023633212541358122
+          },
+          "10000": {
+            "before": 118,
+            "resolved": 3,
+            "new": 0,
+            "worsened": 0,
+            "remaining": 115,
+            "net": 3,
+            "percent": 2.542372881355932
+          }
+        },
+        "decisionsHash": "c122f3464f86e89aad06265805752f181e7db2cb87704bba32af7220db7e22a9"
+      }
+    },
+    "context": {
+      "independent": {
+        "profile": "context",
+        "stage": "independent",
+        "model": "742f602becda68855ceed74ff86d389312763644c7bd389cbce1f07a7d1ab5a5",
+        "update": 350,
+        "schedule": "4f7542c2e21b65bdd452160d211435417905c90f45f61aef2cf05fec81f39ac5",
+        "source": {
+          "graph": "e518ab2839b144e2e6cc10202817670a93a55d7a0452247d9866e096d385de24",
+          "unlocked": 4152,
+          "terminalLocked": 3537,
+          "fixed": 5603
+        },
+        "cases": 3043,
+        "contrast": {
+          "clearHints": 1691
+        },
+        "outcomes": {
+          "accepted": 936,
+          "rejected": 38,
+          "abstained": 1018,
+          "superseded": 1051
+        },
+        "scopeDecisions": {
+          "high": {
+            "accepted": 936,
+            "rejected": 38,
+            "abstained": 990,
+            "superseded": 1051
+          },
+          "artcc": {
+            "accepted": 932,
+            "rejected": 38,
+            "abstained": 859,
+            "superseded": 1040
+          }
+        },
+        "metrics": {
+          "high": {
+            "before": 3705,
+            "resolved": 1099,
+            "new": 0,
+            "worsened": 0,
+            "remaining": 2606,
+            "net": 1099,
+            "percent": 29.662618083670715
+          },
+          "artcc": {
+            "before": 3642,
+            "resolved": 1098,
+            "new": 0,
+            "worsened": 0,
+            "remaining": 2544,
+            "net": 1098,
+            "percent": 30.14827018121911
+          }
+        },
+        "audit": {
+          "0": {
+            "before": 20974,
+            "resolved": 1099,
+            "new": 0,
+            "worsened": 0,
+            "remaining": 19875,
+            "net": 1099,
+            "percent": 5.239820730428149
+          },
+          "10000": {
+            "before": 3707,
+            "resolved": 1099,
+            "new": 0,
+            "worsened": 0,
+            "remaining": 2608,
+            "net": 1099,
+            "percent": 29.646614513083357
+          }
+        },
+        "decisionsHash": "dd5d71c12af5c5a5f4f95ae26353d88483f3f668f2fbc3684db9826e3ed7062f"
+      },
+      "solverPPO": {
+        "provider": "ppo",
+        "profile": "context",
+        "model": "742f602becda68855ceed74ff86d389312763644c7bd389cbce1f07a7d1ab5a5",
+        "dataset": "4911d30df3ea1568b0efd88b1207c477869efa70d979a211f0c981588770d1ee",
+        "plan": {
+          "binding": "97ed824a01e0207d7d8e3f1c84a86e76cb8b2b3b9ad89304aa8541b2ff45760c",
+          "key": "context",
+          "cases": 1200,
+          "grounded": 1175,
+          "requests": 151,
+          "possible": 826
+        },
+        "initial": {
+          "standardized": {
+            "high": 2384,
+            "artcc": 2308
+          },
+          "context": {
+            "high": 3705,
+            "artcc": 3642
+          }
+        },
+        "scheduled": {
+          "standardized": {
+            "high": 150,
+            "artcc": 312
+          },
+          "context": {
+            "high": 1642,
+            "artcc": 1799
+          }
+        },
+        "coverage": {
+          "segments": 13292,
+          "typed": 12661,
+          "aircraftRecords": 0,
+          "pairRecords": 0,
+          "directives": 0
+        },
+        "reoptimized": 205,
+        "deterministic": {
+          "high": 1380,
+          "artcc": 1543
+        },
+        "combined": {
+          "high": 804,
+          "artcc": 965
+        },
+        "increment": {
+          "high": {
+            "before": 1380,
+            "remaining": 804,
+            "net": 576,
+            "percent": 41.73913043478261
+          },
+          "artcc": {
+            "before": 1543,
+            "remaining": 965,
+            "net": 578,
+            "percent": 37.45949449125081
+          }
+        },
+        "total": {
+          "high": {
+            "before": 3705,
+            "remaining": 804,
+            "net": 2901,
+            "percent": 78.29959514170041
+          },
+          "artcc": {
+            "before": 3642,
+            "remaining": 965,
+            "net": 2677,
+            "percent": 73.50356946732565
+          }
+        },
+        "crossProfile": "standardized",
+        "crossScore": {
+          "high": {
+            "before": 2384,
+            "remaining": 139,
+            "net": 2245,
+            "percent": 94.16946308724832
+          },
+          "artcc": {
+            "before": 2308,
+            "remaining": 298,
+            "net": 2010,
+            "percent": 87.08838821490468
+          }
+        },
+        "outcomes": {
+          "skipped": 663,
+          "accepted": 525,
+          "rejected": 12
+        },
+        "luna": {
+          "combined": {
+            "high": 850,
+            "artcc": 1012
+          },
+          "outcomes": {
+            "skipped": 509,
+            "accepted": 508,
+            "rejected": 183
+          }
+        },
+        "comparison": {
+          "high": {
+            "initial": 3705,
+            "solver": 1380,
+            "solverLuna": 850,
+            "solverPPO": 804,
+            "solverChanges": {
+              "resolved": 3081,
+              "new": 756,
+              "worsened": 246,
+              "remaining": 1380
+            },
+            "ppoChanges": {
+              "resolved": 576,
+              "new": 0,
+              "worsened": 0,
+              "remaining": 804
+            }
+          },
+          "artcc": {
+            "initial": 3642,
+            "solver": 1543,
+            "solverLuna": 1012,
+            "solverPPO": 965,
+            "solverChanges": {
+              "resolved": 2797,
+              "new": 698,
+              "worsened": 250,
+              "remaining": 1543
+            },
+            "ppoChanges": {
+              "resolved": 578,
+              "new": 0,
+              "worsened": 0,
+              "remaining": 965
+            }
+          }
+        }
+      },
+      "stacked": {
+        "profile": "context",
+        "stage": "stacked",
+        "model": "742f602becda68855ceed74ff86d389312763644c7bd389cbce1f07a7d1ab5a5",
+        "update": 350,
+        "schedule": "4f7542c2e21b65bdd452160d211435417905c90f45f61aef2cf05fec81f39ac5",
+        "source": {
+          "lunaAccepted": 508,
+          "archive": "5f93f5b6a61cc1f7c79b14f4390bf1980b373abce9eece098056a0e4d16132a7"
+        },
+        "cases": 670,
+        "contrast": {
+          "clearHints": 296
+        },
+        "outcomes": {
+          "accepted": 212,
+          "rejected": 7,
+          "abstained": 333,
+          "superseded": 118
+        },
+        "scopeDecisions": {
+          "high": {
+            "accepted": 212,
+            "rejected": 7,
+            "abstained": 329,
+            "superseded": 118
+          },
+          "artcc": {
+            "accepted": 212,
+            "rejected": 7,
+            "abstained": 309,
+            "superseded": 118
+          }
+        },
+        "metrics": {
+          "high": {
+            "before": 850,
+            "resolved": 222,
+            "new": 0,
+            "worsened": 0,
+            "remaining": 628,
+            "net": 222,
+            "percent": 26.11764705882353
+          },
+          "artcc": {
+            "before": 1012,
+            "resolved": 222,
+            "new": 0,
+            "worsened": 0,
+            "remaining": 790,
+            "net": 222,
+            "percent": 21.936758893280633
+          }
+        },
+        "audit": {
+          "0": {
+            "before": 13428,
+            "resolved": 222,
+            "new": 0,
+            "worsened": 0,
+            "remaining": 13206,
+            "net": 222,
+            "percent": 1.6532618409294013
+          },
+          "10000": {
+            "before": 851,
+            "resolved": 222,
+            "new": 0,
+            "worsened": 0,
+            "remaining": 629,
+            "net": 222,
+            "percent": 26.08695652173913
+          }
+        },
+        "decisionsHash": "15c08185cd33e64fca581d264039e564f692c3bc01be48f3866daec9ca0a8e20"
+      }
+    }
+  }
+}
