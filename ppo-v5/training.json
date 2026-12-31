@@ -1,0 +1,1817 @@
+{
+  "model": "19424ab5d82437a9d3961f2523bee14f40eebb62f2c741a4697c469c230ad13b",
+  "update": 24,
+  "worlds": [
+    {
+      "mode": "standardized",
+      "seed": "240501",
+      "perturbed": 4035,
+      "source": {
+        "graph": "e518ab2839b144e2e6cc10202817670a93a55d7a0452247d9866e096d385de24",
+        "unlocked": 4152,
+        "terminalLocked": 3537,
+        "fixed": 5603
+      }
+    },
+    {
+      "mode": "context",
+      "seed": "240502",
+      "perturbed": 4057,
+      "source": {
+        "graph": "e518ab2839b144e2e6cc10202817670a93a55d7a0452247d9866e096d385de24",
+        "unlocked": 4152,
+        "terminalLocked": 3537,
+        "fixed": 5603
+      }
+    }
+  ],
+  "config": {
+    "seed": 113025,
+    "updates": 32,
+    "epochs": 4,
+    "mini": 128,
+    "lr": 0.0015,
+    "gamma": 0.99,
+    "lam": 0.92,
+    "clip": 0.18,
+    "entropy": 0.012,
+    "seconds": 1800,
+    "tick": 15,
+    "forecast": 600,
+    "state": 224,
+    "action": 16,
+    "widths": [
+      48,
+      48
+    ]
+  },
+  "device": "cpu",
+  "history": [
+    {
+      "update": 1,
+      "start": 52200,
+      "rollouts": [
+        {
+          "ticks": 120,
+          "deskTicks": 9260,
+          "desks": 112,
+          "transfers": 1557,
+          "detected": 363,
+          "decisions": 91,
+          "issued": 43,
+          "accepted": 19,
+          "dual": 5,
+          "cross": 11,
+          "changed": 22,
+          "reasons": {
+            "hold": 32,
+            "accepted": 19,
+            "veto": 16,
+            "readback": 5,
+            "fleet": 1,
+            "noTarget": 18
+          },
+          "seconds": 2.322
+        },
+        {
+          "ticks": 120,
+          "deskTicks": 9204,
+          "desks": 112,
+          "transfers": 1547,
+          "detected": 966,
+          "decisions": 350,
+          "issued": 194,
+          "accepted": 9,
+          "dual": 2,
+          "cross": 5,
+          "changed": 10,
+          "reasons": {
+            "hold": 110,
+            "accepted": 9,
+            "veto": 46,
+            "noTarget": 46,
+            "fleet": 106,
+            "profile": 11,
+            "readback": 22
+          },
+          "seconds": 3.629
+        }
+      ],
+      "logpError": 4.76837158203125e-07,
+      "validation": [
+        {
+          "ticks": 120,
+          "deskTicks": 7514,
+          "desks": 98,
+          "transfers": 912,
+          "detected": 416,
+          "decisions": 194,
+          "issued": 0,
+          "accepted": 0,
+          "dual": 0,
+          "cross": 0,
+          "changed": 0,
+          "reasons": {
+            "hold": 194
+          },
+          "seconds": 0.415
+        },
+        {
+          "ticks": 120,
+          "deskTicks": 7591,
+          "desks": 99,
+          "transfers": 904,
+          "detected": 789,
+          "decisions": 386,
+          "issued": 0,
+          "accepted": 0,
+          "dual": 0,
+          "cross": 0,
+          "changed": 0,
+          "reasons": {
+            "hold": 386
+          },
+          "seconds": 0.425
+        }
+      ],
+      "score": -5.8
+    },
+    {
+      "update": 2,
+      "start": 46800,
+      "rollouts": [
+        {
+          "ticks": 120,
+          "deskTicks": 7593,
+          "desks": 99,
+          "transfers": 1160,
+          "detected": 273,
+          "decisions": 75,
+          "issued": 34,
+          "accepted": 12,
+          "dual": 1,
+          "cross": 6,
+          "changed": 13,
+          "reasons": {
+            "hold": 25,
+            "noTarget": 10,
+            "readback": 7,
+            "accepted": 12,
+            "profile": 5,
+            "veto": 16
+          },
+          "seconds": 1.834
+        },
+        {
+          "ticks": 120,
+          "deskTicks": 7584,
+          "desks": 99,
+          "transfers": 1174,
+          "detected": 688,
+          "decisions": 194,
+          "issued": 117,
+          "accepted": 11,
+          "dual": 5,
+          "cross": 6,
+          "changed": 16,
+          "reasons": {
+            "hold": 64,
+            "noTarget": 22,
+            "readback": 20,
+            "veto": 13,
+            "fleet": 61,
+            "accepted": 11,
+            "profile": 3
+          },
+          "seconds": 1.659
+        }
+      ],
+      "logpError": 2.384185791015625e-07
+    },
+    {
+      "update": 3,
+      "start": 39600,
+      "rollouts": [
+        {
+          "ticks": 120,
+          "deskTicks": 4100,
+          "desks": 63,
+          "transfers": 341,
+          "detected": 2,
+          "decisions": 2,
+          "issued": 1,
+          "accepted": 1,
+          "dual": 0,
+          "cross": 0,
+          "changed": 1,
+          "reasons": {
+            "hold": 1,
+            "accepted": 1
+          },
+          "seconds": 0.05
+        },
+        {
+          "ticks": 120,
+          "deskTicks": 4092,
+          "desks": 63,
+          "transfers": 342,
+          "detected": 6,
+          "decisions": 6,
+          "issued": 5,
+          "accepted": 1,
+          "dual": 1,
+          "cross": 1,
+          "changed": 2,
+          "reasons": {
+            "hold": 1,
+            "fleet": 4,
+            "accepted": 1
+          },
+          "seconds": 0.07
+        }
+      ],
+      "logpError": 2.384185791015625e-07
+    },
+    {
+      "update": 4,
+      "start": 34200,
+      "rollouts": [
+        {
+          "ticks": 120,
+          "deskTicks": 2355,
+          "desks": 50,
+          "transfers": 121,
+          "detected": 10,
+          "decisions": 0,
+          "issued": 0,
+          "accepted": 0,
+          "dual": 0,
+          "cross": 0,
+          "changed": 0,
+          "reasons": {},
+          "seconds": 0.015
+        },
+        {
+          "ticks": 120,
+          "deskTicks": 2328,
+          "desks": 47,
+          "transfers": 116,
+          "detected": 16,
+          "decisions": 4,
+          "issued": 0,
+          "accepted": 0,
+          "dual": 0,
+          "cross": 0,
+          "changed": 0,
+          "reasons": {
+            "veto": 3,
+            "hold": 1
+          },
+          "seconds": 0.021
+        }
+      ],
+      "logpError": 1.1920928955078125e-07
+    },
+    {
+      "update": 5,
+      "start": 19800,
+      "rollouts": [
+        {
+          "ticks": 120,
+          "deskTicks": 3038,
+          "desks": 55,
+          "transfers": 157,
+          "detected": 9,
+          "decisions": 7,
+          "issued": 6,
+          "accepted": 1,
+          "dual": 0,
+          "cross": 0,
+          "changed": 1,
+          "reasons": {
+            "noTarget": 5,
+            "hold": 1,
+            "accepted": 1
+          },
+          "seconds": 0.038
+        },
+        {
+          "ticks": 120,
+          "deskTicks": 3080,
+          "desks": 55,
+          "transfers": 160,
+          "detected": 10,
+          "decisions": 8,
+          "issued": 7,
+          "accepted": 2,
+          "dual": 1,
+          "cross": 0,
+          "changed": 3,
+          "reasons": {
+            "noTarget": 2,
+            "accepted": 2,
+            "fleet": 3,
+            "hold": 1
+          },
+          "seconds": 0.063
+        }
+      ],
+      "logpError": 2.384185791015625e-07
+    },
+    {
+      "update": 6,
+      "start": 66600,
+      "rollouts": [
+        {
+          "ticks": 120,
+          "deskTicks": 9384,
+          "desks": 107,
+          "transfers": 1626,
+          "detected": 474,
+          "decisions": 112,
+          "issued": 46,
+          "accepted": 17,
+          "dual": 2,
+          "cross": 9,
+          "changed": 17,
+          "reasons": {
+            "hold": 36,
+            "accepted": 17,
+            "noTarget": 14,
+            "fleet": 6,
+            "veto": 30,
+            "profile": 4,
+            "readback": 5
+          },
+          "seconds": 1.193
+        },
+        {
+          "ticks": 120,
+          "deskTicks": 9345,
+          "desks": 108,
+          "transfers": 1628,
+          "detected": 1207,
+          "decisions": 422,
+          "issued": 232,
+          "accepted": 12,
+          "dual": 2,
+          "cross": 10,
+          "changed": 12,
+          "reasons": {
+            "hold": 123,
+            "readback": 31,
+            "fleet": 144,
+            "noTarget": 43,
+            "veto": 67,
+            "accepted": 12,
+            "profile": 2
+          },
+          "seconds": 2.948
+        }
+      ],
+      "logpError": 4.76837158203125e-07
+    },
+    {
+      "update": 7,
+      "start": 57600,
+      "rollouts": [
+        {
+          "ticks": 120,
+          "deskTicks": 8960,
+          "desks": 103,
+          "transfers": 1477,
+          "detected": 272,
+          "decisions": 74,
+          "issued": 37,
+          "accepted": 6,
+          "dual": 3,
+          "cross": 3,
+          "changed": 9,
+          "reasons": {
+            "hold": 24,
+            "noTarget": 22,
+            "fleet": 4,
+            "veto": 13,
+            "readback": 5,
+            "accepted": 6
+          },
+          "seconds": 0.996
+        },
+        {
+          "ticks": 120,
+          "deskTicks": 8983,
+          "desks": 104,
+          "transfers": 1479,
+          "detected": 739,
+          "decisions": 244,
+          "issued": 126,
+          "accepted": 6,
+          "dual": 2,
+          "cross": 4,
+          "changed": 8,
+          "reasons": {
+            "hold": 64,
+            "fleet": 86,
+            "veto": 54,
+            "profile": 1,
+            "readback": 13,
+            "accepted": 6,
+            "noTarget": 20
+          },
+          "seconds": 1.967
+        }
+      ],
+      "logpError": 2.384185791015625e-07
+    },
+    {
+      "update": 8,
+      "start": 41400,
+      "rollouts": [
+        {
+          "ticks": 120,
+          "deskTicks": 5118,
+          "desks": 66,
+          "transfers": 500,
+          "detected": 72,
+          "decisions": 16,
+          "issued": 9,
+          "accepted": 2,
+          "dual": 0,
+          "cross": 0,
+          "changed": 2,
+          "reasons": {
+            "accepted": 2,
+            "noTarget": 2,
+            "hold": 3,
+            "veto": 4,
+            "readback": 2,
+            "profile": 3
+          },
+          "seconds": 0.151
+        },
+        {
+          "ticks": 120,
+          "deskTicks": 5141,
+          "desks": 67,
+          "transfers": 507,
+          "detected": 94,
+          "decisions": 38,
+          "issued": 27,
+          "accepted": 4,
+          "dual": 0,
+          "cross": 1,
+          "changed": 4,
+          "reasons": {
+            "profile": 1,
+            "veto": 6,
+            "fleet": 19,
+            "readback": 2,
+            "hold": 5,
+            "accepted": 4,
+            "noTarget": 1
+          },
+          "seconds": 0.254
+        }
+      ],
+      "logpError": 2.384185791015625e-07,
+      "validation": [
+        {
+          "ticks": 120,
+          "deskTicks": 7542,
+          "desks": 98,
+          "transfers": 914,
+          "detected": 183,
+          "decisions": 59,
+          "issued": 54,
+          "accepted": 20,
+          "dual": 9,
+          "cross": 10,
+          "changed": 24,
+          "reasons": {
+            "accepted": 20,
+            "readback": 8,
+            "veto": 5,
+            "noTarget": 18,
+            "fleet": 7,
+            "profile": 1
+          },
+          "seconds": 3.874
+        },
+        {
+          "ticks": 120,
+          "deskTicks": 7591,
+          "desks": 99,
+          "transfers": 911,
+          "detected": 629,
+          "decisions": 266,
+          "issued": 240,
+          "accepted": 14,
+          "dual": 3,
+          "cross": 7,
+          "changed": 16,
+          "reasons": {
+            "veto": 26,
+            "readback": 28,
+            "accepted": 14,
+            "fleet": 119,
+            "noTarget": 75,
+            "profile": 4
+          },
+          "seconds": 6.832
+        }
+      ],
+      "score": 77.402
+    },
+    {
+      "update": 9,
+      "start": 16200,
+      "rollouts": [
+        {
+          "ticks": 120,
+          "deskTicks": 4941,
+          "desks": 71,
+          "transfers": 582,
+          "detected": 47,
+          "decisions": 29,
+          "issued": 16,
+          "accepted": 7,
+          "dual": 1,
+          "cross": 4,
+          "changed": 8,
+          "reasons": {
+            "accepted": 7,
+            "hold": 7,
+            "noTarget": 8,
+            "veto": 6,
+            "profile": 1
+          },
+          "seconds": 0.612
+        },
+        {
+          "ticks": 120,
+          "deskTicks": 4956,
+          "desks": 71,
+          "transfers": 580,
+          "detected": 198,
+          "decisions": 86,
+          "issued": 51,
+          "accepted": 6,
+          "dual": 1,
+          "cross": 2,
+          "changed": 7,
+          "reasons": {
+            "fleet": 21,
+            "accepted": 6,
+            "noTarget": 17,
+            "hold": 20,
+            "veto": 15,
+            "readback": 6,
+            "profile": 1
+          },
+          "seconds": 0.639
+        }
+      ],
+      "logpError": 2.384185791015625e-07
+    },
+    {
+      "update": 10,
+      "start": 37800,
+      "rollouts": [
+        {
+          "ticks": 120,
+          "deskTicks": 3858,
+          "desks": 58,
+          "transfers": 341,
+          "detected": 0,
+          "decisions": 0,
+          "issued": 0,
+          "accepted": 0,
+          "dual": 0,
+          "cross": 0,
+          "changed": 0,
+          "reasons": {},
+          "seconds": 0.048
+        },
+        {
+          "ticks": 120,
+          "deskTicks": 3846,
+          "desks": 58,
+          "transfers": 347,
+          "detected": 28,
+          "decisions": 1,
+          "issued": 1,
+          "accepted": 1,
+          "dual": 1,
+          "cross": 1,
+          "changed": 2,
+          "reasons": {
+            "accepted": 1
+          },
+          "seconds": 0.052
+        }
+      ],
+      "logpError": null
+    },
+    {
+      "update": 11,
+      "start": 30600,
+      "rollouts": [
+        {
+          "ticks": 120,
+          "deskTicks": 1521,
+          "desks": 40,
+          "transfers": 53,
+          "detected": 0,
+          "decisions": 0,
+          "issued": 0,
+          "accepted": 0,
+          "dual": 0,
+          "cross": 0,
+          "changed": 0,
+          "reasons": {},
+          "seconds": 0.009
+        },
+        {
+          "ticks": 120,
+          "deskTicks": 1546,
+          "desks": 42,
+          "transfers": 56,
+          "detected": 3,
+          "decisions": 3,
+          "issued": 0,
+          "accepted": 0,
+          "dual": 0,
+          "cross": 0,
+          "changed": 0,
+          "reasons": {
+            "veto": 3
+          },
+          "seconds": 0.006
+        }
+      ],
+      "logpError": 2.384185791015625e-07
+    },
+    {
+      "update": 12,
+      "start": 63000,
+      "rollouts": [
+        {
+          "ticks": 120,
+          "deskTicks": 9256,
+          "desks": 107,
+          "transfers": 1490,
+          "detected": 424,
+          "decisions": 96,
+          "issued": 42,
+          "accepted": 17,
+          "dual": 3,
+          "cross": 6,
+          "changed": 19,
+          "reasons": {
+            "accepted": 17,
+            "noTarget": 19,
+            "profile": 2,
+            "hold": 33,
+            "readback": 4,
+            "veto": 21
+          },
+          "seconds": 1.888
+        },
+        {
+          "ticks": 120,
+          "deskTicks": 9280,
+          "desks": 108,
+          "transfers": 1494,
+          "detected": 987,
+          "decisions": 262,
+          "issued": 168,
+          "accepted": 14,
+          "dual": 3,
+          "cross": 7,
+          "changed": 17,
+          "reasons": {
+            "hold": 47,
+            "noTarget": 33,
+            "readback": 29,
+            "fleet": 84,
+            "profile": 8,
+            "veto": 47,
+            "accepted": 14
+          },
+          "seconds": 2.922
+        }
+      ],
+      "logpError": 2.384185791015625e-07
+    },
+    {
+      "update": 13,
+      "start": 45000,
+      "rollouts": [
+        {
+          "ticks": 120,
+          "deskTicks": 6801,
+          "desks": 88,
+          "transfers": 1185,
+          "detected": 261,
+          "decisions": 29,
+          "issued": 13,
+          "accepted": 6,
+          "dual": 0,
+          "cross": 2,
+          "changed": 6,
+          "reasons": {
+            "noTarget": 5,
+            "hold": 9,
+            "accepted": 6,
+            "readback": 2,
+            "veto": 7
+          },
+          "seconds": 0.769
+        },
+        {
+          "ticks": 120,
+          "deskTicks": 6786,
+          "desks": 91,
+          "transfers": 1185,
+          "detected": 526,
+          "decisions": 147,
+          "issued": 101,
+          "accepted": 7,
+          "dual": 3,
+          "cross": 2,
+          "changed": 10,
+          "reasons": {
+            "veto": 22,
+            "readback": 21,
+            "fleet": 52,
+            "hold": 24,
+            "noTarget": 21,
+            "accepted": 7
+          },
+          "seconds": 1.437
+        }
+      ],
+      "logpError": 4.76837158203125e-07
+    },
+    {
+      "update": 14,
+      "start": 23400,
+      "rollouts": [
+        {
+          "ticks": 120,
+          "deskTicks": 2042,
+          "desks": 53,
+          "transfers": 107,
+          "detected": 3,
+          "decisions": 3,
+          "issued": 3,
+          "accepted": 3,
+          "dual": 2,
+          "cross": 2,
+          "changed": 4,
+          "reasons": {
+            "accepted": 3
+          },
+          "seconds": 0.055
+        },
+        {
+          "ticks": 120,
+          "deskTicks": 2039,
+          "desks": 53,
+          "transfers": 108,
+          "detected": 7,
+          "decisions": 7,
+          "issued": 7,
+          "accepted": 4,
+          "dual": 3,
+          "cross": 2,
+          "changed": 6,
+          "reasons": {
+            "accepted": 4,
+            "fleet": 3
+          },
+          "seconds": 0.059
+        }
+      ],
+      "logpError": 2.384185791015625e-07
+    },
+    {
+      "update": 15,
+      "start": 59400,
+      "rollouts": [
+        {
+          "ticks": 120,
+          "deskTicks": 9143,
+          "desks": 116,
+          "transfers": 1532,
+          "detected": 314,
+          "decisions": 56,
+          "issued": 35,
+          "accepted": 13,
+          "dual": 5,
+          "cross": 6,
+          "changed": 16,
+          "reasons": {
+            "readback": 10,
+            "hold": 15,
+            "accepted": 13,
+            "noTarget": 11,
+            "veto": 6,
+            "fleet": 1
+          },
+          "seconds": 6.168
+        },
+        {
+          "ticks": 120,
+          "deskTicks": 9063,
+          "desks": 114,
+          "transfers": 1532,
+          "detected": 985,
+          "decisions": 254,
+          "issued": 139,
+          "accepted": 10,
+          "dual": 2,
+          "cross": 5,
+          "changed": 12,
+          "reasons": {
+            "fleet": 61,
+            "hold": 66,
+            "veto": 49,
+            "accepted": 10,
+            "noTarget": 42,
+            "readback": 23,
+            "profile": 3
+          },
+          "seconds": 6.331
+        }
+      ],
+      "logpError": 4.76837158203125e-07
+    },
+    {
+      "update": 16,
+      "start": 32400,
+      "rollouts": [
+        {
+          "ticks": 120,
+          "deskTicks": 2096,
+          "desks": 53,
+          "transfers": 74,
+          "detected": 0,
+          "decisions": 0,
+          "issued": 0,
+          "accepted": 0,
+          "dual": 0,
+          "cross": 0,
+          "changed": 0,
+          "reasons": {},
+          "seconds": 0.015
+        },
+        {
+          "ticks": 120,
+          "deskTicks": 2077,
+          "desks": 54,
+          "transfers": 77,
+          "detected": 7,
+          "decisions": 7,
+          "issued": 7,
+          "accepted": 1,
+          "dual": 1,
+          "cross": 0,
+          "changed": 2,
+          "reasons": {
+            "fleet": 6,
+            "accepted": 1
+          },
+          "seconds": 0.046
+        }
+      ],
+      "logpError": 1.1920928955078125e-07,
+      "validation": [
+        {
+          "ticks": 120,
+          "deskTicks": 7513,
+          "desks": 98,
+          "transfers": 914,
+          "detected": 187,
+          "decisions": 63,
+          "issued": 58,
+          "accepted": 20,
+          "dual": 9,
+          "cross": 10,
+          "changed": 24,
+          "reasons": {
+            "accepted": 20,
+            "readback": 9,
+            "veto": 5,
+            "noTarget": 18,
+            "fleet": 10,
+            "profile": 1
+          },
+          "seconds": 2.133
+        },
+        {
+          "ticks": 120,
+          "deskTicks": 7591,
+          "desks": 99,
+          "transfers": 911,
+          "detected": 629,
+          "decisions": 266,
+          "issued": 240,
+          "accepted": 14,
+          "dual": 3,
+          "cross": 7,
+          "changed": 16,
+          "reasons": {
+            "veto": 26,
+            "readback": 26,
+            "accepted": 14,
+            "fleet": 121,
+            "noTarget": 75,
+            "profile": 4
+          },
+          "seconds": 3.28
+        }
+      ],
+      "score": 77.22200000000001
+    },
+    {
+      "update": 17,
+      "start": 48600,
+      "rollouts": [
+        {
+          "ticks": 120,
+          "deskTicks": 7929,
+          "desks": 98,
+          "transfers": 1281,
+          "detected": 223,
+          "decisions": 49,
+          "issued": 24,
+          "accepted": 12,
+          "dual": 2,
+          "cross": 6,
+          "changed": 14,
+          "reasons": {
+            "accepted": 12,
+            "hold": 19,
+            "noTarget": 9,
+            "readback": 3,
+            "veto": 6
+          },
+          "seconds": 1.111
+        },
+        {
+          "ticks": 120,
+          "deskTicks": 7938,
+          "desks": 97,
+          "transfers": 1267,
+          "detected": 660,
+          "decisions": 210,
+          "issued": 124,
+          "accepted": 11,
+          "dual": 1,
+          "cross": 7,
+          "changed": 12,
+          "reasons": {
+            "fleet": 75,
+            "readback": 15,
+            "hold": 52,
+            "noTarget": 19,
+            "veto": 34,
+            "accepted": 11,
+            "profile": 3,
+            "guard": 1
+          },
+          "seconds": 1.951
+        }
+      ],
+      "logpError": 4.76837158203125e-07
+    },
+    {
+      "update": 18,
+      "start": 25200,
+      "rollouts": [
+        {
+          "ticks": 120,
+          "deskTicks": 1741,
+          "desks": 47,
+          "transfers": 61,
+          "detected": 6,
+          "decisions": 6,
+          "issued": 3,
+          "accepted": 0,
+          "dual": 0,
+          "cross": 0,
+          "changed": 0,
+          "reasons": {
+            "noTarget": 3,
+            "hold": 3
+          },
+          "seconds": 0.029
+        },
+        {
+          "ticks": 120,
+          "deskTicks": 1721,
+          "desks": 47,
+          "transfers": 62,
+          "detected": 0,
+          "decisions": 0,
+          "issued": 0,
+          "accepted": 0,
+          "dual": 0,
+          "cross": 0,
+          "changed": 0,
+          "reasons": {},
+          "seconds": 0.017
+        }
+      ],
+      "logpError": 2.384185791015625e-07
+    },
+    {
+      "update": 19,
+      "start": 68400,
+      "rollouts": [
+        {
+          "ticks": 120,
+          "deskTicks": 9339,
+          "desks": 113,
+          "transfers": 1650,
+          "detected": 477,
+          "decisions": 131,
+          "issued": 52,
+          "accepted": 17,
+          "dual": 2,
+          "cross": 10,
+          "changed": 19,
+          "reasons": {
+            "veto": 46,
+            "hold": 33,
+            "noTarget": 27,
+            "accepted": 17,
+            "readback": 7,
+            "fleet": 1
+          },
+          "seconds": 3.295
+        },
+        {
+          "ticks": 120,
+          "deskTicks": 9317,
+          "desks": 114,
+          "transfers": 1660,
+          "detected": 1124,
+          "decisions": 389,
+          "issued": 207,
+          "accepted": 16,
+          "dual": 3,
+          "cross": 13,
+          "changed": 17,
+          "reasons": {
+            "readback": 28,
+            "noTarget": 44,
+            "hold": 106,
+            "veto": 76,
+            "fleet": 116,
+            "accepted": 16,
+            "profile": 3
+          },
+          "seconds": 5.799
+        }
+      ],
+      "logpError": 4.76837158203125e-07
+    },
+    {
+      "update": 20,
+      "start": 28800,
+      "rollouts": [
+        {
+          "ticks": 120,
+          "deskTicks": 1281,
+          "desks": 35,
+          "transfers": 35,
+          "detected": 1,
+          "decisions": 1,
+          "issued": 1,
+          "accepted": 1,
+          "dual": 1,
+          "cross": 1,
+          "changed": 2,
+          "reasons": {
+            "accepted": 1
+          },
+          "seconds": 0.04
+        },
+        {
+          "ticks": 120,
+          "deskTicks": 1298,
+          "desks": 34,
+          "transfers": 35,
+          "detected": 2,
+          "decisions": 2,
+          "issued": 2,
+          "accepted": 1,
+          "dual": 0,
+          "cross": 1,
+          "changed": 1,
+          "reasons": {
+            "fleet": 1,
+            "accepted": 1
+          },
+          "seconds": 0.018
+        }
+      ],
+      "logpError": 0.0
+    },
+    {
+      "update": 21,
+      "start": 14400,
+      "rollouts": [
+        {
+          "ticks": 120,
+          "deskTicks": 5411,
+          "desks": 73,
+          "transfers": 796,
+          "detected": 76,
+          "decisions": 29,
+          "issued": 16,
+          "accepted": 3,
+          "dual": 0,
+          "cross": 2,
+          "changed": 3,
+          "reasons": {
+            "accepted": 3,
+            "hold": 9,
+            "veto": 4,
+            "noTarget": 10,
+            "readback": 3
+          },
+          "seconds": 0.278
+        },
+        {
+          "ticks": 120,
+          "deskTicks": 5419,
+          "desks": 73,
+          "transfers": 798,
+          "detected": 172,
+          "decisions": 91,
+          "issued": 68,
+          "accepted": 6,
+          "dual": 1,
+          "cross": 2,
+          "changed": 7,
+          "reasons": {
+            "fleet": 33,
+            "accepted": 6,
+            "hold": 19,
+            "readback": 8,
+            "veto": 4,
+            "noTarget": 20,
+            "profile": 1
+          },
+          "seconds": 0.537
+        }
+      ],
+      "logpError": 2.384185791015625e-07
+    },
+    {
+      "update": 22,
+      "start": 50400,
+      "rollouts": [
+        {
+          "ticks": 120,
+          "deskTicks": 8760,
+          "desks": 110,
+          "transfers": 1408,
+          "detected": 203,
+          "decisions": 53,
+          "issued": 36,
+          "accepted": 13,
+          "dual": 4,
+          "cross": 6,
+          "changed": 15,
+          "reasons": {
+            "noTarget": 12,
+            "veto": 3,
+            "hold": 14,
+            "accepted": 13,
+            "readback": 5,
+            "profile": 6
+          },
+          "seconds": 2.077
+        },
+        {
+          "ticks": 120,
+          "deskTicks": 8770,
+          "desks": 111,
+          "transfers": 1418,
+          "detected": 614,
+          "decisions": 260,
+          "issued": 160,
+          "accepted": 12,
+          "dual": 2,
+          "cross": 7,
+          "changed": 13,
+          "reasons": {
+            "hold": 73,
+            "fleet": 85,
+            "readback": 21,
+            "noTarget": 32,
+            "accepted": 12,
+            "veto": 27,
+            "profile": 10
+          },
+          "seconds": 2.998
+        }
+      ],
+      "logpError": 4.76837158203125e-07
+    },
+    {
+      "update": 23,
+      "start": 55800,
+      "rollouts": [
+        {
+          "ticks": 120,
+          "deskTicks": 9564,
+          "desks": 110,
+          "transfers": 1472,
+          "detected": 312,
+          "decisions": 74,
+          "issued": 23,
+          "accepted": 5,
+          "dual": 2,
+          "cross": 3,
+          "changed": 7,
+          "reasons": {
+            "veto": 27,
+            "hold": 24,
+            "noTarget": 12,
+            "accepted": 5,
+            "fleet": 1,
+            "readback": 4,
+            "profile": 1
+          },
+          "seconds": 1.15
+        },
+        {
+          "ticks": 120,
+          "deskTicks": 9606,
+          "desks": 110,
+          "transfers": 1481,
+          "detected": 614,
+          "decisions": 253,
+          "issued": 134,
+          "accepted": 12,
+          "dual": 6,
+          "cross": 9,
+          "changed": 18,
+          "reasons": {
+            "fleet": 72,
+            "hold": 53,
+            "readback": 20,
+            "accepted": 12,
+            "veto": 66,
+            "noTarget": 30
+          },
+          "seconds": 3.011
+        }
+      ],
+      "logpError": 4.76837158203125e-07
+    },
+    {
+      "update": 24,
+      "start": 36000,
+      "rollouts": [
+        {
+          "ticks": 120,
+          "deskTicks": 2897,
+          "desks": 58,
+          "transfers": 190,
+          "detected": 7,
+          "decisions": 4,
+          "issued": 1,
+          "accepted": 1,
+          "dual": 0,
+          "cross": 1,
+          "changed": 1,
+          "reasons": {
+            "veto": 1,
+            "hold": 2,
+            "accepted": 1
+          },
+          "seconds": 0.074
+        },
+        {
+          "ticks": 120,
+          "deskTicks": 2867,
+          "desks": 58,
+          "transfers": 186,
+          "detected": 23,
+          "decisions": 9,
+          "issued": 7,
+          "accepted": 0,
+          "dual": 0,
+          "cross": 0,
+          "changed": 0,
+          "reasons": {
+            "veto": 1,
+            "profile": 1,
+            "fleet": 5,
+            "hold": 1,
+            "readback": 1
+          },
+          "seconds": 0.048
+        }
+      ],
+      "logpError": 5.960464477539063e-08,
+      "validation": [
+        {
+          "ticks": 120,
+          "deskTicks": 7513,
+          "desks": 98,
+          "transfers": 914,
+          "detected": 187,
+          "decisions": 63,
+          "issued": 58,
+          "accepted": 20,
+          "dual": 9,
+          "cross": 10,
+          "changed": 24,
+          "reasons": {
+            "accepted": 20,
+            "readback": 9,
+            "veto": 5,
+            "noTarget": 18,
+            "fleet": 10,
+            "profile": 1
+          },
+          "seconds": 5.688
+        },
+        {
+          "ticks": 120,
+          "deskTicks": 7591,
+          "desks": 99,
+          "transfers": 911,
+          "detected": 627,
+          "decisions": 264,
+          "issued": 238,
+          "accepted": 15,
+          "dual": 4,
+          "cross": 7,
+          "changed": 18,
+          "reasons": {
+            "veto": 26,
+            "readback": 26,
+            "accepted": 15,
+            "fleet": 118,
+            "noTarget": 75,
+            "profile": 4
+          },
+          "seconds": 6.779
+        }
+      ],
+      "score": 79.292
+    },
+    {
+      "update": 25,
+      "start": 54000,
+      "rollouts": [
+        {
+          "ticks": 120,
+          "deskTicks": 9138,
+          "desks": 112,
+          "transfers": 1545,
+          "detected": 360,
+          "decisions": 87,
+          "issued": 50,
+          "accepted": 16,
+          "dual": 5,
+          "cross": 13,
+          "changed": 20,
+          "reasons": {
+            "hold": 28,
+            "accepted": 16,
+            "veto": 9,
+            "noTarget": 22,
+            "readback": 6,
+            "profile": 1,
+            "fleet": 5
+          },
+          "seconds": 1.874
+        },
+        {
+          "ticks": 120,
+          "deskTicks": 9071,
+          "desks": 109,
+          "transfers": 1535,
+          "detected": 1067,
+          "decisions": 340,
+          "issued": 214,
+          "accepted": 15,
+          "dual": 4,
+          "cross": 12,
+          "changed": 18,
+          "reasons": {
+            "hold": 92,
+            "fleet": 126,
+            "noTarget": 44,
+            "profile": 3,
+            "veto": 34,
+            "readback": 26,
+            "accepted": 15
+          },
+          "seconds": 3.148
+        }
+      ],
+      "logpError": 4.76837158203125e-07
+    },
+    {
+      "update": 26,
+      "start": 18000,
+      "rollouts": [
+        {
+          "ticks": 120,
+          "deskTicks": 3536,
+          "desks": 61,
+          "transfers": 237,
+          "detected": 5,
+          "decisions": 2,
+          "issued": 1,
+          "accepted": 0,
+          "dual": 0,
+          "cross": 0,
+          "changed": 0,
+          "reasons": {
+            "fleet": 1,
+            "veto": 1
+          },
+          "seconds": 0.077
+        },
+        {
+          "ticks": 120,
+          "deskTicks": 3541,
+          "desks": 60,
+          "transfers": 237,
+          "detected": 33,
+          "decisions": 20,
+          "issued": 17,
+          "accepted": 0,
+          "dual": 0,
+          "cross": 0,
+          "changed": 0,
+          "reasons": {
+            "hold": 3,
+            "readback": 3,
+            "fleet": 6,
+            "noTarget": 8
+          },
+          "seconds": 0.103
+        }
+      ],
+      "logpError": 2.384185791015625e-07
+    },
+    {
+      "update": 27,
+      "start": 43200,
+      "rollouts": [
+        {
+          "ticks": 120,
+          "deskTicks": 6308,
+          "desks": 84,
+          "transfers": 953,
+          "detected": 80,
+          "decisions": 31,
+          "issued": 23,
+          "accepted": 7,
+          "dual": 1,
+          "cross": 3,
+          "changed": 8,
+          "reasons": {
+            "noTarget": 13,
+            "readback": 3,
+            "accepted": 7,
+            "hold": 6,
+            "veto": 2
+          },
+          "seconds": 0.42
+        },
+        {
+          "ticks": 120,
+          "deskTicks": 6362,
+          "desks": 85,
+          "transfers": 969,
+          "detected": 301,
+          "decisions": 100,
+          "issued": 78,
+          "accepted": 14,
+          "dual": 6,
+          "cross": 6,
+          "changed": 19,
+          "reasons": {
+            "hold": 15,
+            "fleet": 30,
+            "noTarget": 24,
+            "readback": 10,
+            "veto": 7,
+            "accepted": 14
+          },
+          "seconds": 0.843
+        }
+      ],
+      "logpError": 4.76837158203125e-07
+    },
+    {
+      "update": 28,
+      "start": 21600,
+      "rollouts": [
+        {
+          "ticks": 120,
+          "deskTicks": 2363,
+          "desks": 54,
+          "transfers": 121,
+          "detected": 5,
+          "decisions": 5,
+          "issued": 3,
+          "accepted": 2,
+          "dual": 2,
+          "cross": 0,
+          "changed": 4,
+          "reasons": {
+            "hold": 2,
+            "noTarget": 1,
+            "accepted": 2
+          },
+          "seconds": 0.088
+        },
+        {
+          "ticks": 120,
+          "deskTicks": 2348,
+          "desks": 52,
+          "transfers": 117,
+          "detected": 30,
+          "decisions": 26,
+          "issued": 17,
+          "accepted": 1,
+          "dual": 1,
+          "cross": 0,
+          "changed": 2,
+          "reasons": {
+            "hold": 8,
+            "fleet": 14,
+            "noTarget": 2,
+            "veto": 1,
+            "accepted": 1
+          },
+          "seconds": 0.798
+        }
+      ],
+      "logpError": 2.384185791015625e-07
+    },
+    {
+      "update": 29,
+      "start": 70200,
+      "rollouts": [
+        {
+          "ticks": 120,
+          "deskTicks": 9619,
+          "desks": 115,
+          "transfers": 1702,
+          "detected": 349,
+          "decisions": 65,
+          "issued": 41,
+          "accepted": 18,
+          "dual": 1,
+          "cross": 11,
+          "changed": 19,
+          "reasons": {
+            "hold": 16,
+            "accepted": 18,
+            "noTarget": 13,
+            "readback": 4,
+            "fleet": 3,
+            "veto": 8,
+            "profile": 3
+          },
+          "seconds": 3.422
+        },
+        {
+          "ticks": 120,
+          "deskTicks": 9560,
+          "desks": 115,
+          "transfers": 1696,
+          "detected": 890,
+          "decisions": 223,
+          "issued": 159,
+          "accepted": 15,
+          "dual": 4,
+          "cross": 11,
+          "changed": 16,
+          "reasons": {
+            "hold": 36,
+            "fleet": 72,
+            "noTarget": 44,
+            "accepted": 15,
+            "readback": 23,
+            "veto": 28,
+            "profile": 5
+          },
+          "seconds": 2.631
+        }
+      ],
+      "logpError": 4.76837158203125e-07
+    },
+    {
+      "update": 30,
+      "start": 61200,
+      "rollouts": [
+        {
+          "ticks": 120,
+          "deskTicks": 9375,
+          "desks": 109,
+          "transfers": 1628,
+          "detected": 347,
+          "decisions": 89,
+          "issued": 48,
+          "accepted": 21,
+          "dual": 4,
+          "cross": 11,
+          "changed": 23,
+          "reasons": {
+            "hold": 23,
+            "readback": 7,
+            "noTarget": 16,
+            "veto": 18,
+            "accepted": 21,
+            "profile": 2,
+            "fleet": 2
+          },
+          "seconds": 1.733
+        },
+        {
+          "ticks": 120,
+          "deskTicks": 9333,
+          "desks": 109,
+          "transfers": 1636,
+          "detected": 871,
+          "decisions": 296,
+          "issued": 189,
+          "accepted": 14,
+          "dual": 5,
+          "cross": 8,
+          "changed": 19,
+          "reasons": {
+            "hold": 62,
+            "fleet": 109,
+            "accepted": 14,
+            "readback": 26,
+            "veto": 45,
+            "noTarget": 38,
+            "profile": 2
+          },
+          "seconds": 4.119
+        }
+      ],
+      "logpError": 4.76837158203125e-07
+    },
+    {
+      "update": 31,
+      "start": 64800,
+      "rollouts": [
+        {
+          "ticks": 120,
+          "deskTicks": 9554,
+          "desks": 106,
+          "transfers": 1509,
+          "detected": 425,
+          "decisions": 125,
+          "issued": 68,
+          "accepted": 16,
+          "dual": 4,
+          "cross": 9,
+          "changed": 20,
+          "reasons": {
+            "hold": 29,
+            "veto": 28,
+            "accepted": 16,
+            "noTarget": 32,
+            "readback": 13,
+            "profile": 1,
+            "fleet": 6
+          },
+          "seconds": 2.815
+        },
+        {
+          "ticks": 120,
+          "deskTicks": 9550,
+          "desks": 105,
+          "transfers": 1511,
+          "detected": 1042,
+          "decisions": 340,
+          "issued": 208,
+          "accepted": 18,
+          "dual": 4,
+          "cross": 10,
+          "changed": 22,
+          "reasons": {
+            "hold": 65,
+            "noTarget": 44,
+            "fleet": 111,
+            "readback": 30,
+            "veto": 67,
+            "accepted": 18,
+            "profile": 5
+          },
+          "seconds": 4.23
+        }
+      ],
+      "logpError": 4.76837158203125e-07
+    },
+    {
+      "update": 32,
+      "start": 27000,
+      "rollouts": [
+        {
+          "ticks": 120,
+          "deskTicks": 1324,
+          "desks": 33,
+          "transfers": 33,
+          "detected": 3,
+          "decisions": 3,
+          "issued": 1,
+          "accepted": 1,
+          "dual": 0,
+          "cross": 0,
+          "changed": 1,
+          "reasons": {
+            "hold": 2,
+            "accepted": 1
+          },
+          "seconds": 0.025
+        },
+        {
+          "ticks": 120,
+          "deskTicks": 1328,
+          "desks": 34,
+          "transfers": 33,
+          "detected": 12,
+          "decisions": 2,
+          "issued": 2,
+          "accepted": 0,
+          "dual": 0,
+          "cross": 0,
+          "changed": 0,
+          "reasons": {
+            "fleet": 1,
+            "readback": 1
+          },
+          "seconds": 0.032
+        }
+      ],
+      "logpError": 2.384185791015625e-07,
+      "validation": [
+        {
+          "ticks": 120,
+          "deskTicks": 7513,
+          "desks": 98,
+          "transfers": 914,
+          "detected": 187,
+          "decisions": 63,
+          "issued": 58,
+          "accepted": 20,
+          "dual": 9,
+          "cross": 10,
+          "changed": 24,
+          "reasons": {
+            "accepted": 20,
+            "readback": 9,
+            "veto": 5,
+            "noTarget": 18,
+            "fleet": 10,
+            "profile": 1
+          },
+          "seconds": 5.601
+        },
+        {
+          "ticks": 120,
+          "deskTicks": 7591,
+          "desks": 99,
+          "transfers": 911,
+          "detected": 644,
+          "decisions": 281,
+          "issued": 255,
+          "accepted": 13,
+          "dual": 2,
+          "cross": 5,
+          "changed": 14,
+          "reasons": {
+            "veto": 26,
+            "readback": 26,
+            "fleet": 137,
+            "noTarget": 75,
+            "accepted": 13,
+            "profile": 4
+          },
+          "seconds": 8.173
+        }
+      ],
+      "score": 74.632
+    }
+  ]
+}

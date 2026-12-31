@@ -1,0 +1,179 @@
+{
+  "training": {
+    "updates": 31,
+    "ticks": 7680,
+    "deskTicks": 374984,
+    "decisions": 5938,
+    "issued": 3444,
+    "accepted": 460,
+    "dual": 114,
+    "cross": 257
+  },
+  "update": 24,
+  "model": "19424ab5d82437a9d3961f2523bee14f40eebb62f2c741a4697c469c230ad13b",
+  "profiles": {
+    "standardized": {
+      "baseline": "d8f008e06bbbd77b1760a26313251da7c0e0c876ad93839b5e00bd31714b9863",
+      "schedule": "4f7542c2e21b65bdd452160d211435417905c90f45f61aef2cf05fec81f39ac5",
+      "stats": {
+        "ticks": 5760,
+        "deskTicks": 288208,
+        "desks": 129,
+        "transfers": 41144,
+        "detected": 7170,
+        "decisions": 1950,
+        "issued": 1240,
+        "accepted": 438,
+        "dual": 113,
+        "cross": 230,
+        "changed": 484,
+        "reasons": {
+          "veto": 710,
+          "noTarget": 502,
+          "readback": 165,
+          "profile": 50,
+          "accepted": 438,
+          "fleet": 84,
+          "guard": 1
+        },
+        "seconds": 331.463
+      },
+      "source": {
+        "graph": "e518ab2839b144e2e6cc10202817670a93a55d7a0452247d9866e096d385de24",
+        "unlocked": 4152,
+        "terminalLocked": 3537,
+        "fixed": 5603
+      },
+      "metrics": {
+        "high": {
+          "before": 2384,
+          "remaining": 1911,
+          "net": 473,
+          "new": 0,
+          "worsened": 0,
+          "rate": 0.19840604026845637,
+          "v4": 930,
+          "v4Rate": 0.3901006711409396,
+          "deltaPP": -19.16946308724832
+        },
+        "artcc": {
+          "before": 2308,
+          "remaining": 1834,
+          "net": 474,
+          "new": 0,
+          "worsened": 0,
+          "rate": 0.20537261698440207,
+          "v4": 915,
+          "v4Rate": 0.3964471403812825,
+          "deltaPP": -19.10745233968804
+        }
+      },
+      "audit": {
+        "all": {
+          "before": 19653,
+          "remaining": 19179,
+          "net": 474,
+          "new": 0,
+          "worsened": 0,
+          "rate": 0.024118455197679745
+        },
+        "inclusive": {
+          "before": 2386,
+          "remaining": 1913,
+          "net": 473,
+          "new": 0,
+          "worsened": 0,
+          "rate": 0.19823973176865045
+        }
+      },
+      "maneuvers": {
+        "altitude": 254,
+        "heading": 262,
+        "speed": 24,
+        "sequence": 11
+      }
+    },
+    "context": {
+      "baseline": "d8f008e06bbbd77b1760a26313251da7c0e0c876ad93839b5e00bd31714b9863",
+      "schedule": "4f7542c2e21b65bdd452160d211435417905c90f45f61aef2cf05fec81f39ac5",
+      "stats": {
+        "ticks": 5760,
+        "deskTicks": 288052,
+        "desks": 129,
+        "transfers": 41249,
+        "detected": 20339,
+        "decisions": 7513,
+        "issued": 5865,
+        "accepted": 444,
+        "dual": 154,
+        "cross": 272,
+        "changed": 534,
+        "reasons": {
+          "noTarget": 1161,
+          "readback": 821,
+          "veto": 1630,
+          "fleet": 3293,
+          "profile": 126,
+          "accepted": 444,
+          "guard": 20,
+          "hold": 18
+        },
+        "seconds": 362.582
+      },
+      "source": {
+        "graph": "e518ab2839b144e2e6cc10202817670a93a55d7a0452247d9866e096d385de24",
+        "unlocked": 4152,
+        "terminalLocked": 3537,
+        "fixed": 5603
+      },
+      "metrics": {
+        "high": {
+          "before": 3705,
+          "remaining": 3186,
+          "net": 519,
+          "new": 0,
+          "worsened": 0,
+          "rate": 0.14008097165991903,
+          "v4": 1104,
+          "v4Rate": 0.2979757085020243,
+          "deltaPP": -15.789473684210526
+        },
+        "artcc": {
+          "before": 3642,
+          "remaining": 3123,
+          "net": 519,
+          "new": 0,
+          "worsened": 0,
+          "rate": 0.14250411861614498,
+          "v4": 1103,
+          "v4Rate": 0.3028555738605162,
+          "deltaPP": -16.035145524437123
+        }
+      },
+      "audit": {
+        "all": {
+          "before": 20974,
+          "remaining": 20455,
+          "net": 519,
+          "new": 0,
+          "worsened": 0,
+          "rate": 0.02474492228473348
+        },
+        "inclusive": {
+          "before": 3707,
+          "remaining": 3188,
+          "net": 519,
+          "new": 0,
+          "worsened": 0,
+          "rate": 0.14000539519827354
+        }
+      },
+      "maneuvers": {
+        "altitude": 401,
+        "heading": 161,
+        "speed": 23,
+        "sequence": 13
+      }
+    }
+  }
+}
