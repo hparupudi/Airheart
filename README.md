@@ -1,11 +1,15 @@
 # Airheart
 
+[Live Atlanta replay](https://airheart-six.vercel.app/) · [Replay documentation](ZTL.md) · [Research methodology](docs/center-study.md)
+
+Airheart is an offline air traffic research simulator for Atlanta Center (ZTL). It reconstructs November 13, 2026 UTC ADS-B trajectories, builds an independent modeled fleet and airport schedule, compares deterministic and learned conflict-resolution approaches, and visualizes the results under shared research separation profiles. The dashboard includes airspace, traffic, conflicts, ATC instructions, simulation and analytics.
+
 See the [offline research replay](docs/atc-replay.md) for the causal runner, transfer exercise, dated FAA source comparison and coverage limits. Run `npm run causal` for three local fixtures or `npm run build` for the static demo.
 
 The home page opens [Atlanta Replay](ZTL.md). The map, airport schedule, decisions, and comparisons share one UTC clock. Old mode links and the former national page open the same workspace. No keys are required for playback or for reading saved Luna results.
 
 
-Local air traffic research simulator for Node.js 22 or newer. No npm dependencies, build step or keys are needed for the replay.
+The core replay runs locally on Node.js 22 or newer with no npm dependencies or API keys. The public Vercel deployment is a static replay, not a live operational control system. PPO training notebooks use Python, NumPy and PyTorch.
 
 **Simulation only.** Do not use the displayed tracks, maneuvers, fuel estimates, restrictions or metrics for real flight operations. This app has no connection to aircraft or real ATC systems.
 
@@ -25,6 +29,46 @@ See the [separation engine, dated FAA inventory and study](docs/separation-engin
 
 The offline inferred and Monte Carlo comparisons are documented in [context-aware separation](docs/context-aware-separation.md). Historical findings remain verified-only. In inferred mode, every flight receives a modeled IFR or VFR assignment and every usable position receives an airspace class. Missing telemetry and other unverified facts are filled with labeled simulated values so each inferred encounter is either cleared or a modeled loss under the applicable IFR/VFR and airspace-class rule, with a simulated wake overlay for leader, path, relative altitude and table. Run `node --max-old-space-size=6000 scripts/context-benchmark.mjs /tmp/airheart-context` to classify the same November 13 trajectories under the upgraded modes.
 
+## Wake separation and RVSM study
+
+The December 31 update expands the versioned FAA aircraft-type index from the replay-only table to unambiguous Appendix A designators in JO 7360.1K, retaining the FAA weight class, consolidated wake turbulence category, ICAO category, source page and annotated designators. The shared type resolver also identifies unknown or ambiguous types without inventing an authorization.
+
+The updated wake simulation and offline policy evaluate modeled leader/follower relationships, relative course, altitude and speed, splitting the comparison at relationship and threshold changes. The en-route wake research uses the larger of the baseline horizontal threshold and the applicable modeled wake minimum; missing categories retain the baseline with unresolved coverage. The separate RVSM study uses dated evidence and conservative unknown-status assumptions. The optimizer, candidate checks and final audit use consistent policy definitions in that study, while independent scans check the resulting full-fleet trajectories.
+
+The existing published Center study counts are **not** replaced by the new wake/RVSM experiment. The experiment is offline and does not establish actual wake presence, surveillance, authorization or flight-specific separation. See [wake-study.md](docs/wake-study.md) for data provenance, assumptions, reproduction commands and audit limits. The CLI entry points are `scripts/prepare-wake.py`, `scripts/wake-study.mjs` and `scripts/audit-wake.mjs`.
+
+## Reinforcement learning research (PPO)
+
+The repository now includes five generations of Proximal Policy Optimization experiments. These are **offline research arms**, not the application's default controller. They use the same modeled November 13 fleet, replay assumptions and independent verification machinery, and include training notebooks, model weights, encoders, reproducible datasets or dataset generators, and evaluation reports.
+
+| Version | Approach | Key result |
+|---|---|---|
+| [v1](ppo/README.md) | One-step masked actor-critic over the simulator's bounded maneuver menu; 1,249 synthetic encounters partitioned by aircraft, plus a verifier and reproducible CPU checkpoint. | Improved the context-aware solver's ARTCC count from 1,543 to 991 (versus 1,012 with the archived Luna pass). |
+| [v2](ppo-v2/README.md) | Expanded training data, unseen-aircraft test, and eight training runs; actor increased from 8,305 to 32,289 parameters. | Highest-reward choice accuracy rose from 96% to 98% on the original test, but replay gains were small and inconsistent. |
+| [v3](ppo-v3/README.md) | Four-step PPO with multi-aircraft interactions; 100,000 training, 4,000 validation and 4,000 test packets; 63,649-parameter actor and matched JavaScript/PyTorch encoder. | Standalone ARTCC net clearance rose to 913 standardized and 1,098 context-aware episodes. |
+| [v4](ppo-v4/README.md) | Fine-tuning v3 in two live offline simulator processes; fresh verification, sequential commits, rollback, and a separate critic; 618 training cases and 141 validation cases. | Modest within-date improvement: 915 standardized and 1,103 context-aware ARTCC episodes cleared standalone. |
+| [v5](ppo-v5/README.md) | Shared multi-agent sector policy with local observations, coordinated joint maneuvers, rolling 15-second updates, centralized critic and atomic offline verification. Trained on 5,938 joint decisions. | Lower standalone clearance than v4; remains an experimental architecture rather than a replacement. |
+
+### Standalone full-day comparison
+
+The values below are the **net reduction in modeled episodes**, not actual incidents avoided. All arms start from the same 13,292-segment modeled day (4,152 adjustable routes, 3,537 terminal locks, 5,603 fixed background segments). The above-10,000-ft and ARTCC populations overlap and must not be added.
+
+| PPO version | Standardized >10,000 ft (2,384) | Standardized ARTCC (2,308) | Context-aware >10,000 ft (3,705) | Context-aware ARTCC (3,642) |
+|---|---:|---:|---:|---:|
+| v1 | 866 (36.33%) | 847 (36.70%) | 1,049 (28.31%) | 1,047 (28.75%) |
+| v2 | 866 (36.33%) | 851 (36.87%) | 1,043 (28.15%) | 1,042 (28.61%) |
+| v3 | 928 (38.93%) | 913 (39.56%) | 1,099 (29.66%) | 1,098 (30.15%) |
+| v4 | 930 (39.01%) | 915 (39.64%) | 1,104 (29.80%) | 1,103 (30.29%) |
+| v5 | 473 (19.84%) | 474 (20.54%) | 519 (14.01%) | 519 (14.25%) |
+
+The independent deterministic solver and archived Luna plan remain separate baselines. The v1–v4 reports also compare PPO as a review pass after the solver and, from v2 onward, after solver + Luna. The active-profile audits require checks for new and worsened episodes as well as counts. The experiments share November 13 source traffic; within-date synthetic and replay results do not establish generalization to an independent day or operational safety. v5 has a distinct observation/action interface, so its results cannot isolate the effect of multiple agents.
+
+### Reproduce the experiments
+
+- Each version's linked README documents requirements, notebook setup, selected checkpoints, baseline bindings and evaluation commands. Earlier experiments were based on the [December 29 research snapshot](https://github.com/hparupudi/Airheart/commit/9b36ffd0b952a733c5a052b3833c8b361130e03f); preserve the matching simulator and model encoder when reproducing archived results.
+- The v3 training inputs `ppo-v3/encounters.bin.gz` and `ppo-v3/packets.jsonl.gz` are included. The optional `ppo-v3/airheart-replay.zip` is a generated local artifact, ignored by Git because it exceeds GitHub's file limit and bundles local replay inputs. The [bundle generator](ppo-v3/bundle.py) rebuilds it from the matching NASR graph, original simulator snapshot and private checkpoints. See the v3 README for the required inputs and integrity checks. The later notebooks use the portable replay bundle for full-day evaluation.
+- `npm test` runs the central offline suite; `node --test ppo-v5/sector.test.mjs` runs the separate sector-policy tests. The December 31 release passed 249 core tests and 4 sector tests. `npm run build` produces the manifest-pinned static public demo. PPO training data, checkpoints, private provider keys and local study folders are not part of the site's public build.
+
 ## Start
 
 On macOS double-click **Start Airheart.command**. Keep the Terminal window open while using the app. If the server is already running, the launcher reopens it.
@@ -35,7 +79,7 @@ Use **Atlanta arrival** to follow a KATL approach, then **Taxi** in the flight i
 
 ## Archived national simulator reference
 
-The rest of this document describes the former national page and its providers. Its original HTML is preserved in `archive/november.html` outside the served directory. These instructions do not apply to Atlanta Replay.
+The remaining sections are preserved historical documentation of the former national page, its providers, assumptions, data and verification. The current Atlanta replay uses the documentation above and [ZTL.md](ZTL.md). Its original HTML is preserved in `archive/november.html` outside the served directory. These instructions do not apply to Atlanta Replay.
 
 1. **Split comparison** opens the November 13, 2026 replay at 00:44 UTC. The two maps follow the same UTC time and camera. Select a plane on either side or press **/** to search by flight or airport. Pan and zoom together. Green shows modeled movement. Blue shows the reconstructed ADS-B path. The elapsed portion is dashed. The bottom strip shows altitude, groundspeed and true track. Click the callsign for details.
 2. Use **Space** or Play to advance. The double arrow advances one simulated minute. Switch to **ATC Instructions** to inspect predicted conflicts and apply maneuvers to the simulation. Switch back to compare without resetting. An empty alert list means no conflict is forecast in the lookahead period. Reset discards changes.
