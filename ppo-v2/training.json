@@ -1,0 +1,462 @@
+{
+  "configs": {
+    "data_only": {
+      "widths": [
+        32,
+        48
+      ],
+      "updates": 100,
+      "batch": 1024,
+      "mini": 256,
+      "epochs": 4,
+      "lr": 0.002,
+      "clip": 0.2,
+      "entropy": 0.02,
+      "final_entropy": 0.002,
+      "penalty": 1.0
+    },
+    "wide": {
+      "widths": [
+        96,
+        128
+      ],
+      "updates": 100,
+      "batch": 1024,
+      "mini": 256,
+      "epochs": 4,
+      "lr": 0.002,
+      "clip": 0.2,
+      "entropy": 0.02,
+      "final_entropy": 0.002,
+      "penalty": 1.0
+    },
+    "tuned": {
+      "widths": [
+        96,
+        128
+      ],
+      "updates": 120,
+      "batch": 768,
+      "mini": 256,
+      "epochs": 3,
+      "lr": 0.00085,
+      "clip": 0.15,
+      "entropy": 0.012,
+      "final_entropy": 0.0005,
+      "penalty": 1.0
+    },
+    "cost": {
+      "widths": [
+        128,
+        160
+      ],
+      "updates": 100,
+      "batch": 768,
+      "mini": 256,
+      "epochs": 3,
+      "lr": 0.0007,
+      "clip": 0.15,
+      "entropy": 0.01,
+      "final_entropy": 0.00025,
+      "penalty": 2.5
+    }
+  },
+  "selected": {
+    "name": "wide",
+    "seed": 131126,
+    "update": 83,
+    "validation": {
+      "cases": 181,
+      "accepted": 123,
+      "rejected": 0,
+      "abstained": 58,
+      "solvable": 124,
+      "optimal": 179,
+      "accuracy": 0.988950276243094,
+      "mean": 0.6494174599647522
+    },
+    "actor": 32289
+  },
+  "original": {
+    "test": {
+      "cases": 150,
+      "accepted": 97,
+      "rejected": 0,
+      "abstained": 53,
+      "solvable": 97,
+      "optimal": 144,
+      "accuracy": 0.96,
+      "mean": 0.6147356033325195
+    },
+    "transfer": {
+      "cases": 111,
+      "accepted": 58,
+      "rejected": 1,
+      "abstained": 52,
+      "solvable": 62,
+      "optimal": 106,
+      "accuracy": 0.954954954954955,
+      "mean": 0.4883643686771393
+    }
+  },
+  "chosen": {
+    "test": {
+      "cases": 150,
+      "accepted": 97,
+      "rejected": 0,
+      "abstained": 53,
+      "solvable": 97,
+      "optimal": 147,
+      "accuracy": 0.98,
+      "mean": 0.614921510219574
+    },
+    "transfer": {
+      "cases": 111,
+      "accepted": 58,
+      "rejected": 1,
+      "abstained": 52,
+      "solvable": 62,
+      "optimal": 106,
+      "accuracy": 0.954954954954955,
+      "mean": 0.4883643686771393
+    }
+  },
+  "runs": [
+    {
+      "name": "data_only",
+      "seed": 131126,
+      "update": 25,
+      "validation": {
+        "cases": 181,
+        "accepted": 123,
+        "rejected": 0,
+        "abstained": 58,
+        "solvable": 124,
+        "optimal": 178,
+        "accuracy": 0.9834254143646409,
+        "mean": 0.6493880152702332
+      },
+      "actor": 8305,
+      "test": {
+        "cases": 150,
+        "accepted": 97,
+        "rejected": 0,
+        "abstained": 53,
+        "solvable": 97,
+        "optimal": 145,
+        "accuracy": 0.9666666666666667,
+        "mean": 0.6147549152374268
+      },
+      "transfer": {
+        "cases": 111,
+        "accepted": 59,
+        "rejected": 0,
+        "abstained": 52,
+        "solvable": 62,
+        "optimal": 107,
+        "accuracy": 0.963963963963964,
+        "mean": 0.5057067275047302
+      }
+    },
+    {
+      "name": "wide",
+      "seed": 131126,
+      "update": 83,
+      "validation": {
+        "cases": 181,
+        "accepted": 123,
+        "rejected": 0,
+        "abstained": 58,
+        "solvable": 124,
+        "optimal": 179,
+        "accuracy": 0.988950276243094,
+        "mean": 0.6494174599647522
+      },
+      "actor": 32289,
+      "test": {
+        "cases": 150,
+        "accepted": 97,
+        "rejected": 0,
+        "abstained": 53,
+        "solvable": 97,
+        "optimal": 147,
+        "accuracy": 0.98,
+        "mean": 0.614921510219574
+      },
+      "transfer": {
+        "cases": 111,
+        "accepted": 58,
+        "rejected": 1,
+        "abstained": 52,
+        "solvable": 62,
+        "optimal": 106,
+        "accuracy": 0.954954954954955,
+        "mean": 0.4883643686771393
+      }
+    },
+    {
+      "name": "tuned",
+      "seed": 131126,
+      "update": 88,
+      "validation": {
+        "cases": 181,
+        "accepted": 123,
+        "rejected": 0,
+        "abstained": 58,
+        "solvable": 124,
+        "optimal": 178,
+        "accuracy": 0.9834254143646409,
+        "mean": 0.6493880152702332
+      },
+      "actor": 32289,
+      "test": {
+        "cases": 150,
+        "accepted": 97,
+        "rejected": 0,
+        "abstained": 53,
+        "solvable": 97,
+        "optimal": 145,
+        "accuracy": 0.9666666666666667,
+        "mean": 0.6147549152374268
+      },
+      "transfer": {
+        "cases": 111,
+        "accepted": 59,
+        "rejected": 0,
+        "abstained": 52,
+        "solvable": 62,
+        "optimal": 107,
+        "accuracy": 0.963963963963964,
+        "mean": 0.5057067275047302
+      }
+    },
+    {
+      "name": "cost",
+      "seed": 131126,
+      "update": 40,
+      "validation": {
+        "cases": 181,
+        "accepted": 123,
+        "rejected": 0,
+        "abstained": 58,
+        "solvable": 124,
+        "optimal": 178,
+        "accuracy": 0.9834254143646409,
+        "mean": 0.6493880152702332
+      },
+      "actor": 46945,
+      "test": {
+        "cases": 150,
+        "accepted": 97,
+        "rejected": 0,
+        "abstained": 53,
+        "solvable": 97,
+        "optimal": 144,
+        "accuracy": 0.96,
+        "mean": 0.6147356033325195
+      },
+      "transfer": {
+        "cases": 111,
+        "accepted": 59,
+        "rejected": 0,
+        "abstained": 52,
+        "solvable": 62,
+        "optimal": 107,
+        "accuracy": 0.963963963963964,
+        "mean": 0.5057067275047302
+      }
+    },
+    {
+      "name": "data_only",
+      "seed": 20261113,
+      "update": 36,
+      "validation": {
+        "cases": 181,
+        "accepted": 123,
+        "rejected": 0,
+        "abstained": 58,
+        "solvable": 124,
+        "optimal": 178,
+        "accuracy": 0.9834254143646409,
+        "mean": 0.6493880152702332
+      },
+      "actor": 8305,
+      "test": {
+        "cases": 150,
+        "accepted": 97,
+        "rejected": 0,
+        "abstained": 53,
+        "solvable": 97,
+        "optimal": 144,
+        "accuracy": 0.96,
+        "mean": 0.6147356033325195
+      },
+      "transfer": {
+        "cases": 111,
+        "accepted": 58,
+        "rejected": 1,
+        "abstained": 52,
+        "solvable": 62,
+        "optimal": 106,
+        "accuracy": 0.954954954954955,
+        "mean": 0.4883643686771393
+      }
+    },
+    {
+      "name": "wide",
+      "seed": 20261113,
+      "update": 22,
+      "validation": {
+        "cases": 181,
+        "accepted": 123,
+        "rejected": 0,
+        "abstained": 58,
+        "solvable": 124,
+        "optimal": 178,
+        "accuracy": 0.9834254143646409,
+        "mean": 0.6493880152702332
+      },
+      "actor": 32289,
+      "test": {
+        "cases": 150,
+        "accepted": 97,
+        "rejected": 0,
+        "abstained": 53,
+        "solvable": 97,
+        "optimal": 145,
+        "accuracy": 0.9666666666666667,
+        "mean": 0.6147549152374268
+      },
+      "transfer": {
+        "cases": 111,
+        "accepted": 59,
+        "rejected": 0,
+        "abstained": 52,
+        "solvable": 62,
+        "optimal": 107,
+        "accuracy": 0.963963963963964,
+        "mean": 0.5057067275047302
+      }
+    },
+    {
+      "name": "tuned",
+      "seed": 20261113,
+      "update": 84,
+      "validation": {
+        "cases": 181,
+        "accepted": 123,
+        "rejected": 0,
+        "abstained": 58,
+        "solvable": 124,
+        "optimal": 178,
+        "accuracy": 0.9834254143646409,
+        "mean": 0.6493880152702332
+      },
+      "actor": 32289,
+      "test": {
+        "cases": 150,
+        "accepted": 97,
+        "rejected": 0,
+        "abstained": 53,
+        "solvable": 97,
+        "optimal": 145,
+        "accuracy": 0.9666666666666667,
+        "mean": 0.6147549152374268
+      },
+      "transfer": {
+        "cases": 111,
+        "accepted": 59,
+        "rejected": 0,
+        "abstained": 52,
+        "solvable": 62,
+        "optimal": 107,
+        "accuracy": 0.963963963963964,
+        "mean": 0.5057067275047302
+      }
+    },
+    {
+      "name": "cost",
+      "seed": 20261113,
+      "update": 43,
+      "validation": {
+        "cases": 181,
+        "accepted": 123,
+        "rejected": 0,
+        "abstained": 58,
+        "solvable": 124,
+        "optimal": 178,
+        "accuracy": 0.9834254143646409,
+        "mean": 0.6493880152702332
+      },
+      "actor": 46945,
+      "test": {
+        "cases": 150,
+        "accepted": 97,
+        "rejected": 0,
+        "abstained": 53,
+        "solvable": 97,
+        "optimal": 144,
+        "accuracy": 0.96,
+        "mean": 0.6147356033325195
+      },
+      "transfer": {
+        "cases": 111,
+        "accepted": 59,
+        "rejected": 0,
+        "abstained": 52,
+        "solvable": 62,
+        "optimal": 107,
+        "accuracy": 0.963963963963964,
+        "mean": 0.5057067275047302
+      }
+    }
+  ],
+  "test": {
+    "gained": 3,
+    "lost": 0,
+    "firstClear": {
+      "cases": 150,
+      "accepted": 97,
+      "rejected": 0,
+      "abstained": 53,
+      "solvable": 97,
+      "optimal": 125,
+      "accuracy": 0.8333333333333334,
+      "mean": 0.6080273985862732
+    },
+    "oracle": {
+      "cases": 150,
+      "accepted": 97,
+      "rejected": 0,
+      "abstained": 53,
+      "solvable": 97,
+      "optimal": 150,
+      "accuracy": 1.0,
+      "mean": 0.6157599687576294
+    }
+  },
+  "transfer": {
+    "gained": 0,
+    "lost": 0,
+    "firstClear": {
+      "cases": 111,
+      "accepted": 59,
+      "rejected": 0,
+      "abstained": 52,
+      "solvable": 62,
+      "optimal": 100,
+      "accuracy": 0.9009009009009009,
+      "mean": 0.5035295486450195
+    },
+    "oracle": {
+      "cases": 111,
+      "accepted": 62,
+      "rejected": 0,
+      "abstained": 49,
+      "solvable": 62,
+      "optimal": 111,
+      "accuracy": 1.0,
+      "mean": 0.5320180058479309
+    }
+  }
+}
