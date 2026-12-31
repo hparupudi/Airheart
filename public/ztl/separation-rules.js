@@ -64,10 +64,10 @@ export function wake(w){
  if(w?.kind==='nowgt')return {h:10}
  if(w?.kind==='enroute'){
   if(w.lead==='super'&&number(w.level)&&number(w.knots)){
-   const h=w.level<=24000&&w.knots<250?{heavy:6,large:7,small:8}[w.follow]:5
+   const h=w.level<=24000&&w.knots<250?{heavy:6,large:7,B757:7,small:8,super:5}[w.follow]:5
    if(h)return {h}
   }
-  if(w.lead==='heavy'&&['small','large','heavy'].includes(w.follow))return {h:w.follow==='heavy'?4:5}
+  if(w.lead==='heavy'&&['small','large','B757','heavy','super'].includes(w.follow))return {h:['heavy','super'].includes(w.follow)?4:5}
   if(w.lead==='B757'&&w.follow==='small')return {h:4}
   return
  }

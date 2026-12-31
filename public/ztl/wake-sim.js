@@ -1,29 +1,15 @@
 // Simulated wake overlay for inferred and Monte Carlo modes.
 // Historical assess() stays verified-only. Type, track and altitude are research
 // proxies, not a facility wake assignment or a measured threshold crossing.
-import {category} from './coverage.js'
+import {wakeCategory} from './wake-type.js'
+import {wake} from './separation-rules.js'
+export {wakeCategory}
 
 const FT_PER_NM=6076.12
 const LATERAL_NM=2500/FT_PER_NM
 const SAME_DIR=45
 const CROSSING=135
 
-// JO 7110.126B Appendix A TBL A-1 common types, used as a simulated CWT map
-// after that order was incorporated into JO 7110.65BB. Unlisted types stay unknown
-// unless a family alias or weight-class fallback is documented below.
-const CWT={
- A:'A225 A388',
- B:'A332 A333 A343 A345 A346 A359 B742 B744 B748 B772 B773 B77L B77W B788 B789 C5 C5M',
- C:'A306 A30B A310 B762 B763 B764 C17 DC10 K35R MD11',
- D:'A124 A339 A342 A3ST A400 A50 AN22 B1 B2 B52 B703 BLCF BSCA C135 C141 DC85 DC86 DC87 E3CF E3TF E6 E767 IL62 IL76 IL86 IL96 K35E KE3 L101 MYA4 R135 T144 T160 TU95 VMT B741 B743 B74D B74R B74S B78X',
- E:'B752 B753',
- F:'A318 A319 A320 A321 B712 B721 B722 B732 B733 B734 B735 B736 B737 B738 B739 C130 C30J CVLT DC93 DC95 DH8D E190 GL5T GLEX GLF5 GLF6 MD82 MD83 MD87 MD88 MD90',
- G:'AT43 AT72 CL60 CRJ1 CRJ2 CRJ7 CRJ9 CRJX DC91 DH8A DH8B DH8C E135 E145 SB20 SF34',
- H:'ASTR B190 BE40 B350 C560 C56X C680 C750 CL30 E120 F2TH FA50 FA7X GALX GLF2 GLF3 GLF4 H25B LJ31 LJ35 LJ45 LJ55 LJ60 SH36 SW4 E170 E45X E75L E75S F16 F18H F18S F900',
- I:'BE10 BE20 BE58 BE99 C208 C210 C25A C25B C402 C441 C525 C550 P180 PA31 PC12 SR22 SW3'
-}
-const FAMILY={A20N:'F',A21N:'F',B37M:'F',B38M:'F',B39M:'F'}
-const byType=new Map(Object.entries(CWT).flatMap(([cwt,list])=>list.split(' ').map(type=>[type,cwt])))
 const names={A:'Super',B:'Upper Heavy',C:'Lower Heavy',D:'Heavy',E:'B757',F:'Upper Large',G:'Lower Large',H:'Upper Small',I:'Lower Small'}
 const cols='ABCDEFGHI'
 const behind={
@@ -49,33 +35,6 @@ const approach={
  I:[null,null,null,null,null,null,null,null,null]
 }
 
-export function wakeCategory(type){
- if(!type||type==='?')return {type:type||null,cwt:null,weightClass:null,source:'missing',reason:'Aircraft type missing'}
- if(byType.has(type)){
-  const cwt=byType.get(type)
-  return {type,cwt,weightClass:weightFromCwt(cwt),source:'tbl-a-1',reason:'Simulated CWT category from JO 7110.126B TBL A-1 type list'}
- }
- if(FAMILY[type]){
-  const cwt=FAMILY[type]
-  return {type,cwt,weightClass:weightFromCwt(cwt),source:'family',reason:'Simulated CWT family mapping from the listed parent type'}
- }
- const group=category({type,call:'X',hex:'',origin:['?'],dest:['??']},new Set())
- if(group==='light'||group==='rotor')
-  return {type,cwt:null,weightClass:'small',source:'weight-class',reason:'Type is in the light or rotor list; modeled as Small'}
- if(group==='airliner'||group==='cargo')
-  return {type,cwt:null,weightClass:'large',source:'modeled-fallback',reason:'Unlisted airline or cargo type modeled as Large'}
- if(group==='jet')
-  return {type,cwt:null,weightClass:'small',source:'modeled-fallback',reason:'Unlisted business jet modeled as Small'}
- return {type,cwt:null,weightClass:'large',source:'modeled-fallback',reason:'Unlisted type modeled as Large'}
-}
-function weightFromCwt(cwt){
- if(cwt==='A')return 'super'
- if(cwt==='E')return 'B757'
- if('BCD'.includes(cwt))return 'heavy'
- if('FG'.includes(cwt))return 'large'
- if('HI'.includes(cwt))return 'small'
- return null
-}
 function trackDelta(a,b){
  if(!Number.isFinite(a)||!Number.isFinite(b))return null
  return Math.abs((a-b+540)%360-180)
@@ -102,20 +61,12 @@ function smallCell(table,lead,follow,leadCat,followCat){
  return {h:values[0],blank:values[0]===0,unknown:false}
 }
 function enrouteMin(lead,follow,leader){
- if(!lead?.weightClass||!follow?.weightClass)return {h:null,reason:'En-route weight class unknown'}
- if(lead.weightClass==='super'){
-  if(Number.isFinite(leader.baro)&&leader.baro<=24000&&Number.isFinite(leader.speed)&&leader.speed<250){
-   const h={heavy:6,large:7,small:8,B757:7,super:5}[follow.weightClass]
-   return {h:h??5,reason:'En-route super at or below FL240 and below 250 kt'}
-  }
-  return {h:5,reason:'En-route behind super'}
- }
- if(lead.weightClass==='heavy'){
-  if(follow.weightClass==='heavy'||follow.weightClass==='super')return {h:4,reason:'En-route heavy behind heavy'}
-  return {h:5,reason:'En-route large or small behind heavy'}
- }
- if(lead.weightClass==='B757'&&follow.weightClass==='small')return {h:4,belowFt:500,reason:'En-route small behind B757'}
- return {h:0,reason:'En-route table sets no extra wake minimum for this pair'}
+ if(!lead.weightClass||!follow.weightClass)return {h:null,reason:'En-route weight unknown'}
+ const level=leader.baro??leader.alt,knots=leader.speed
+ if(lead.weightClass==='super'&&level<=24000&&!Number.isFinite(knots))return {h:null,reason:'Super speed unknown'}
+ const h=wake({kind:'enroute',lead:lead.weightClass,follow:follow.weightClass,level,
+  knots:level>24000?250:knots})?.h??0
+ return {h,reason:h?'En-route '+follow.weightClass+' behind '+lead.weightClass+' · '+h+' NM':'No additional en-route wake minimum'}
 }
 function facility(space,a,b){
  const controlling=space?.controlling
@@ -144,9 +95,9 @@ export function simulateWake(a={},b={},context={}){
  const base={simulated:true,verified:false,categoryA:catA,categoryB:catB,
   leader:null,follower:null,path:null,table:null,h:null,known:false,applicable:false}
  if(![a.lat,a.lon,b.lat,b.lon].every(Number.isFinite))
-  return {...base,known:true,applicable:false,h:0,reason:'Wake table not applied; position missing, radar minimum remains'}
+  return {...base,known:false,applicable:false,h:null,reason:'Wake table not applied; position missing, radar minimum remains'}
  const delta=trackDelta(a.track,b.track)
- if(delta==null)return {...base,known:true,applicable:false,h:0,reason:'Wake table not applied; track missing, radar minimum remains'}
+ if(delta==null)return {...base,known:false,applicable:false,h:null,reason:'Wake table not applied; track missing, radar minimum remains'}
  const origin={lat:a.lat,lon:a.lon}
  if(delta>SAME_DIR){
   const path=delta>CROSSING?'opposite':'crossing'
@@ -156,9 +107,13 @@ export function simulateWake(a={},b={},context={}){
  }
  const mean=((a.track+((b.track-a.track+540)%360-180)/2)+360)%360
  const aPos=project(origin,a,mean),bPos=project(origin,b,mean)
- if(Math.abs(aPos.along-bPos.along)<0.05)
-  return {...base,path:'same-direction',known:true,applicable:false,h:0,
+ if(Math.abs(aPos.along-bPos.along)<0.05){
+  // Abeam and clear of both possible corridors needs no leader assignment.
+  if(project(a,b,a.track).lateral>LATERAL_NM&&project(b,a,b.track).lateral>LATERAL_NM)
+   return {...base,path:'same-direction-offset',known:true,h:0,reason:'Outside both lateral wake corridors'}
+  return {...base,path:'same-direction',known:false,applicable:false,h:null,
    reason:'Wake table not applied; leader and follower ambiguous, radar minimum remains'}
+ }
  const leaderIsA=aPos.along>bPos.along
  const leader=leaderIsA?a:b,follower=leaderIsA?b:a
  const leadCat=leaderIsA?catA:catB,followCat=leaderIsA?catB:catA
@@ -177,11 +132,12 @@ export function simulateWake(a={},b={},context={}){
   facility:site.id,facilityReason:site.reason,table:tableName,belowLimit}
  if(path==='same-direction-offset')
   return {...base,...geometry,known:true,applicable:false,h:0,reason:'Wake table not applied · '+pathReason+' · '+vertical.text}
+ if(vertical.delta==null)return {...base,...geometry,reason:vertical.text}
  if(!vertical.ok)
   return {...base,...geometry,known:true,applicable:false,h:0,reason:'Wake table not applied · '+vertical.text}
  if(site.id==='terminal'){
   const picked=smallCell(approachPair?approach:behind,null,null,leadCat,followCat)
-  if(picked.unknown)return {...base,...geometry,known:true,applicable:false,h:0,
+  if(picked.unknown)return {...base,...geometry,
    reason:'Wake table not applied; category fallback incomplete, radar minimum remains'}
   const leadLabel=leadCat.cwt||leadCat.weightClass,followLabel=followCat.cwt||followCat.weightClass
   return {...base,...geometry,known:true,applicable:picked.h>0,h:picked.h,
@@ -189,8 +145,7 @@ export function simulateWake(a={},b={},context={}){
     :tableName+' · '+leadLabel+' then '+followLabel+' · '+picked.h+' NM')}
  }
  const enroute=enrouteMin(leadCat,followCat,leader)
- if(enroute.h==null)return {...base,...geometry,known:true,applicable:false,h:0,
-  reason:'Wake table not applied; en-route weight fallback incomplete, radar minimum remains'}
+ if(enroute.h==null)return {...base,...geometry,reason:enroute.reason}
  return {...base,...geometry,known:true,applicable:enroute.h>0,h:enroute.h,reason:enroute.reason}
 }
 

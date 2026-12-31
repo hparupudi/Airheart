@@ -11,7 +11,7 @@ const {airports}=JSON.parse(gunzipSync(readFileSync(new URL('../public/ztl/regio
 useAtlantaAirspace(airports)
 const ifr={rule:'IFR',provenance:'inferred'}
 
-test('CWT categories follow the published type list and family aliases',()=>{
+test('CWT categories follow the pinned FAA designators',()=>{
  assert.equal(wakeCategory('A388').cwt,'A')
  assert.equal(wakeCategory('B744').cwt,'B')
  assert.equal(wakeCategory('B763').cwt,'C')
@@ -21,7 +21,7 @@ test('CWT categories follow the published type list and family aliases',()=>{
  assert.equal(wakeCategory('B738').weightClass,'large')
  assert.equal(wakeCategory('A20N').cwt,'F')
  assert.equal(wakeCategory('C172').weightClass,'small')
- assert.equal(wakeCategory('C172').cwt,null)
+ assert.equal(wakeCategory('C172').cwt,'I')
  assert.equal(wakeCategory('?').cwt,null)
 })
 
@@ -61,7 +61,7 @@ test('inferred IFR pair with usable wake geometry is no longer blocked by unknow
  assert.equal(missing.wake.leader.call,'DAL1')
  const noTrack=evaluate({mode:'inferred',a:{...lead,track:null},b:{...follow,track:null},nm:3.2,ft:200,t:44000,ruleA:ifr,ruleB:ifr})
  assert.equal(noTrack.classification,'MODELED_SHORTFALL')
- assert.equal(noTrack.wake.known,true)
+ assert.equal(noTrack.wake.known,false)
 })
 
 test('historical evaluate ignores simulated wake',()=>{
@@ -79,4 +79,14 @@ test('heavy leader raises the simulated wake minimum',()=>{
  const high=simulateWake({...lead,baro:20000},{...follow,baro:19600,type:'B738'},{space:{controlling:'A'}})
  assert.equal(high.facility,'enroute')
  assert.equal(high.h,5)
+})
+
+test('abeam pairs are clear only when outside both possible wake corridors',()=>{
+ const {lead,follow}=pair()
+ const near=simulateWake(lead,{...follow,lat:lead.lat,lon:lead.lon+.002})
+ const far=simulateWake(lead,{...follow,lat:lead.lat,lon:lead.lon+.06})
+ assert.equal(near.known,false)
+ assert.equal(far.known,true)
+ assert.equal(far.applicable,false)
+ assert.equal(far.leader,null)
 })

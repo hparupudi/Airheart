@@ -77,7 +77,7 @@ export function compare(a,b,from,to,airports,scenario,emit){
   if(l>0&&l<span)splits.push(l)
   if(m>0&&m<span)splits.push(m)
  }
- if(policy)scenario.boundaries(a,b,from,to,splits)
+ const frame=policy?scenario.boundaries(a,b,from,to,splits):undefined
  splits.sort((u,v)=>u-v)
  for(let i=1;i<splits.length;i++){
   const lo=splits[i-1],hi=splits[i],mid=(lo+hi)/2
@@ -88,7 +88,7 @@ export function compare(a,b,from,to,airports,scenario,emit){
    const app=terminal(a.f,airports,y1+a.dy*mid,x1+a.dx*mid)
    if(app&&app===terminal(b.f,airports,y2+b.dy*mid,x2+b.dx*mid))site=app
   }
-  const rule=policy?policy(a,b,from+mid,za,zb,scenario.planning):extended?{h:12,v:5000,context:'Evidence search'}:minima(za,zb,!!site,scenario)
+  const rule=policy?policy(a,b,from+mid,za,zb,scenario.planning,frame):extended?{h:12,v:5000,context:'Evidence search'}:minima(za,zb,!!site,scenario)
   const e=geometry(x,y,z,dx,dy,dz,lo,hi,rule.h,rule.v)
   if(!e)continue
   for(const k of ['start','end','t','th','tv'])e[k]+=from
@@ -110,7 +110,8 @@ export function piece(f,p,q,t,end){
  const gap=q[0]-p[0],dy=(q[1]-p[1])/gap,dx=(q[2]-p[2])/gap,dz=(q[3]-p[3])/gap
  const y=p[1]+dy*(t-p[0]),x=p[2]+dx*(t-p[0]),z=p[3]+dz*(t-p[0])
  const h=end-t
- return {f,t,end,y,x,z,dy,dx,dz,gap,south:Math.min(y,y+dy*h),north:Math.max(y,y+dy*h),
+ const ds=Number.isFinite(p[4])&&Number.isFinite(q[4])?(q[4]-p[4])/gap:NaN
+ return {f,t,end,y,x,z,dy,dx,dz,gap,speed:p[4]+ds*(t-p[0]),ds,south:Math.min(y,y+dy*h),north:Math.max(y,y+dy*h),
  west:Math.min(x,x+dx*h),east:Math.max(x,x+dx*h),top:Math.max(z,z+dz*h),bottom:Math.min(z,z+dz*h)}
 }
 function scanBin(legs,airports,scenario,emit,focus){

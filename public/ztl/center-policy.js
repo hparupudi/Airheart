@@ -5,7 +5,7 @@ import {segmentKey} from './coverage.js'
 import {sectorAt} from './sector-map.js'
 import {charts} from './sector-volumes.js'
 import {radar,vertical,wake} from './separation-rules.js'
-import {wakeTypes} from './ztl-wake.js'
+import {wakeCategory} from './wake-type.js'
 
 const dated=r=>r.verified===true&&typeof r.source==='string'&&r.source.trim()&&
  Number.isFinite(r.start)&&Number.isFinite(r.end)&&0<=r.start&&r.start<r.end&&r.end<=86400
@@ -17,8 +17,6 @@ const validRing=r=>Array.isArray(r)&&r.length>=3&&r.every(p=>p.length===2&&p.eve
 const has=(ring,p)=>inside(p[2],p[1],ring)
 const validRules=new Set(['IFR','VFR'])
 const rvsmStates=new Set(['approved','negative','degraded'])
-const weight=([cwt,w])=>cwt==='E'?'B757':({H:'heavy',L:'large',S:'small','S+':'small',J:'super'})[w]
-
 // Cut each straight leg at every directive/sector edge. A midpoint alone
 // could otherwise grant reduced spacing to the portion outside the area.
 function cuts(leg,from,to,ring,out){
@@ -57,11 +55,11 @@ export function centerPolicy(world,evidence={date:'2026-11-13'},mode=defaultMode
     r.floor<chart.floor||r.top>chart.top||r.floor>=r.top)throw Error('Invalid sector directive')
   areas.push({...r,chart})
  }
- const types=world.flights.map(f=>Object.hasOwn(wakeTypes,f.type)?wakeTypes[f.type]:null)
+ const types=world.flights.map(f=>wakeCategory(f.type))
  function aircraft(id,t){
   const row=one(active(planes.get(id),t)),entry=types[id]
   return {rules:validRules.has(row?.rules)?row.rules:null,rvsm:rvsmStates.has(row?.rvsm)?row.rvsm:null,
-   cwt:entry?.[0]??null,weight:entry?weight(entry):null,page:entry?.[2]??null,source:row?.source??null}
+   cwt:entry.cwt,weight:entry.weightClass,page:entry.page,source:row?.source??null}
  }
  function boundaries(a,b,from,to,out){
   const rows=pairs.get(pair(a.f.id,b.f.id))
@@ -138,7 +136,7 @@ export function centerPolicy(world,evidence={date:'2026-11-13'},mode=defaultMode
   })
   return {...(standard?{mode}:{}),members,profile:e.context,sector:e.sector,unknown:standard?'Simulated 5 NM and 1000 ft through FL410, 2000 ft above. Unknown RVSM is assumed only for scoring and planning.':'No reduced spacing credit for missing evidence'}
  }
- const coverage={segments:types.length,typed:types.filter(Boolean).length,aircraftRecords:(evidence.aircraft||[]).length,
+ const coverage={segments:types.length,typed:types.filter(x=>x.weightClass).length,aircraftRecords:(evidence.aircraft||[]).length,
   pairRecords:(evidence.pairs||[]).length,directives:areas.length}
  const detection={mode,resolve,boundaries,planning:false}
  detection.guard={resolve,boundaries,planning:true}
